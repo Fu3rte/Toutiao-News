@@ -1,0 +1,45 @@
+# AI assistant / editor configs (personal)
+.claude/
+.codex/
+.cursor/
+.opencode/
+.wolf/
+
+# Tool-specific instruction files
+AGENTS.md
+GEMINI.md
+
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+build/
+
+# Env files
+.env
+.env.local
+.env.*.local
+
+# Python / venv
+venv/
+__pycache__/
+*.pyc
+
+# Editor
+.vscode/
+.idea/
+
+# Misc
+*.tmp
+*.bak
+*.swp
+*~
