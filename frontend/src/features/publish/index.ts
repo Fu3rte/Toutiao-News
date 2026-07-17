@@ -1,0 +1,1 @@
+export { publishArticle } from './api'

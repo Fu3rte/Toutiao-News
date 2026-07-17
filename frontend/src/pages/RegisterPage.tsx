@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { register, ApiError } from '@/api'
-import { useToast } from '@/context/ToastContext'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { register } from '@/features/auth'
+import { ApiError } from '@/shared/api'
+import { useToast } from '@/app/providers/ToastContext'
+import { Button } from '@/shared/ui/button'
+import { cn } from '@/shared/lib/utils'
 
 const inputClass =
   'w-full h-11 rounded-[10px] border border-border bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-brand-light focus:border-brand transition'

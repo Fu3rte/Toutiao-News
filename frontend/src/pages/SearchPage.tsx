@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Search, X } from 'lucide-react'
-import { searchSuggest, searchArticles, type Article } from '@/api'
-import { useToast } from '@/context/ToastContext'
-import { NewsCard } from '@/components/NewsCard'
-import { CardSkeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
+import { searchSuggest, searchArticles } from '@/features/search'
+import type { Article } from '@/entities/article'
+import { useToast } from '@/app/providers/ToastContext'
+import { NewsCard } from '@/shared/components/NewsCard'
+import { CardSkeleton } from '@/shared/ui/skeleton'
+import { cn } from '@/shared/lib/utils'
 
 /** Seed tags shown in the initial empty state (热门搜索). */
 const HOT_TAGS = ['人工智能', '大模型', '新能源汽车', '奥运会'] as const

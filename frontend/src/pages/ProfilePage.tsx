@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { updateCurrentUser, ApiError } from '@/api'
-import type { User } from '@/api'
-import { useAuth } from '@/context/AuthContext'
-import { useToast } from '@/context/ToastContext'
-import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { updateCurrentUser } from '@/entities/user'
+import { ApiError } from '@/shared/api'
+import type { User } from '@/entities/user'
+import { useAuth } from '@/app/providers/AuthContext'
+import { useToast } from '@/app/providers/ToastContext'
+import { Button } from '@/shared/ui/button'
+import { cn } from '@/shared/lib/utils'
 import {
   ChevronRight,
   FileText,
   Settings,
-  Moon,
   LogOut,
 } from 'lucide-react'
 
@@ -206,16 +206,10 @@ export function ProfilePage() {
   const { user, isAuthed, loading, signOut } = useAuth()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
-  const [dark, setDark] = useState(false)
 
   useEffect(() => {
     if (!loading && !isAuthed) navigate('/login')
   }, [isAuthed, loading, navigate])
-
-  // Visual-only dark mode toggle — flips the `dark` class on <html>.
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-  }, [dark])
 
   if (loading) {
     return (
@@ -243,28 +237,7 @@ export function ProfilePage() {
             label="浏览历史"
             onClick={() => navigate('/history')}
           />
-          <EntryRow icon={Settings} label="账号设置" />
-          <div className="flex items-center gap-3 bg-surface px-4 py-3.5">
-            <Moon className="h-5 w-5 text-muted-foreground" />
-            <span className="flex-1 text-sm text-foreground">夜间模式</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={dark}
-              onClick={() => setDark((d) => !d)}
-              className={cn(
-                'relative h-6 w-11 rounded-full border border-border transition-colors',
-                dark ? 'bg-brand' : 'bg-muted',
-              )}
-            >
-              <span
-                className={cn(
-                  'absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow-[0_2px_8px_var(--shadow-color)] transition-transform',
-                  dark ? 'translate-x-5' : 'translate-x-0.5',
-                )}
-              />
-            </button>
-          </div>
+          <EntryRow icon={Settings} label="账号设置" last />
         </div>
 
         {/* Sign out */}

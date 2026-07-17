@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Trash2 } from 'lucide-react'
-import { clearHistory, getHistory } from '@/api'
-import type { Article } from '@/api'
-import { useAuth } from '@/context/AuthContext'
-import { useToast } from '@/context/ToastContext'
-import { NewsCard } from '@/components/NewsCard'
-import { CardSkeleton } from '@/components/ui/skeleton'
-import { dayGroup } from '@/lib/time'
+import { clearHistory, getHistory } from '@/features/history'
+import type { Article } from '@/entities/article'
+import { useAuth } from '@/app/providers/AuthContext'
+import { useToast } from '@/app/providers/ToastContext'
+import { NewsCard } from '@/shared/components/NewsCard'
+import { CardSkeleton } from '@/shared/ui/skeleton'
+import { dayGroup } from '@/shared/lib/time'
 
 export function HistoryPage() {
   const { isAuthed, loading } = useAuth()

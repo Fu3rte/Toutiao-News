@@ -1,0 +1,1567 @@
+openapi: 3.1.0
+info:
+  title: Toutiao-News API
+  description: |
+    Toutiao-News (头条新闻) 全栈项目 API 规范。
+
+    ## 基础约定
+    - 基础 URL: `http://localhost:8000/api`
+    - 数据格式: `application/json`，UTF-8 编码
+    - 字段命名: camelCase
+    - 时间格式: ISO 8601 (例如 `2026-07-17T10:00:00+08:00`)
+    - 分页参数: `page` (从 1 开始) + `page_size` (默认 10，最大 50)
+
+    ## 响应包装
+    - 成功: `{ "code": 0, "data": ..., "message": "ok" }`
+    - 失败: `{ "code": <业务码>, "message": "...", "detail": ... }`
+
+    ## 错误码
+    | 范围 | 含义 |
+    |------|------|
+    | 0 | 成功 |
+    | 1xxxx | 参数错误 (10001 缺少字段, 10002 格式无效, 10003 超出范围) |
+    | 2xxxx | 认证 (20001 未登录, 20002 token 过期, 20003 token 无效, 20004 无权限) |
+    | 3xxxx | 业务逻辑 (30001 用户不存在, 30002 文章不存在, 30004 用户名已占用, 30005 邮箱已占用, 30006 密码错误, 30007 已点赞, 30008 未收藏) |
+    | 4xxxx | 限流 (40001) |
+    | 5xxxx | 服务端 (50001 内部错误, 50002 数据库错误, 50003 搜索引擎错误) |
+
+    ## 安全
+    - 生产环境强制 HTTPS
+    - 密码使用 bcrypt 哈希，任何响应中**绝不**返回 `passwordHash`
+    - JWT 签名密钥来自环境变量，算法 HS256
+    - Access Token 有效期 15 分钟，Refresh Token 有效期 7 天（存于 Redis）
+    - 登出时将 Refresh Token 加入 Redis 黑名单
+    - 编辑/删除操作校验资源所有权
+    - 限流策略: 登录 5次/分, 注册 3次/时, 搜索 30次/分
+
+    > 注意: 原 "channel" 字段已统一更名为 "category"。
+  version: 1.0.0
+  contact:
+    name: Toutiao-News Team
+  license:
+    name: MIT
+
+servers:
+  - url: http://localhost:8000/api
+    description: Local development server
+  - url: https://api.toutiao.example.com/api
+    description: Production server (HTTPS)
+
+tags:
+  - name: auth
+    description: 认证相关 (注册 / 登录 / Token / 密码管理)
+  - name: user
+    description: 当前用户资源 (个人资料 / 收藏 / 历史 / 点赞)
+  - name: news
+    description: 新闻发布与管理 (列表 / 详情 / 发布 / 编辑 / 删除)
+  - name: interaction
+    description: 点赞 / 收藏交互
+  - name: search
+    description: Meilisearch 全文检索与搜索建议
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Security Schemes
+# ─────────────────────────────────────────────────────────────────────────────
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT Access Token，通过登录或刷新接口获取。
+        有效期 15 分钟。请求头格式：`Authorization: Bearer <access_token>`
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Schemas — Request / Response / Domain Models
+  # ───────────────────────────────────────────────────────────────────────────
+  schemas:
+    # ── Envelopes ────────────────────────────────────────────────────────────
+    SuccessEnvelope:
+      type: object
+      description: 通用成功响应包装
+      properties:
+        code:
+          type: integer
+          example: 0
+          description: 业务状态码，0 表示成功
+        data:
+          description: 业务数据 (结构随接口而定)
+          oneOf:
+            - type: object
+            - type: array
+            - type: string
+            - type: number
+        message:
+          type: string
+          example: ok
+      required: [code, data, message]
+
+    ErrorEnvelope:
+      type: object
+      description: 通用错误响应包装
+      properties:
+        code:
+          type: integer
+          example: 20001
+          description: 非零业务错误码
+        message:
+          type: string
+          example: Not logged in
+          description: 可读的错误描述
+        detail:
+          description: 附加错误信息 (字段级校验详情等，可选)
+      required: [code, message]
+
+    # ── Pagination envelope (reusable for list endpoints) ────────────────────
+    PaginatedEnvelope:
+      type: object
+      description: 分页成功响应包装 (列表类接口统一使用)
+      properties:
+        code:
+          type: integer
+          example: 0
+        data:
+          type: array
+          items:
+            type: object
+            description: 由具体接口指定
+        total:
+          type: integer
+          example: 128
+          description: 总记录数
+        page:
+          type: integer
+          example: 1
+          description: 当前页码 (从 1 开始)
+        page_size:
+          type: integer
+          example: 10
+          description: 每页条数
+        message:
+          type: string
+          example: ok
+      required: [code, data, total, page, page_size, message]
+
+    # ── Domain Models ────────────────────────────────────────────────────────
+    User:
+      type: object
+      description: 用户实体
+      properties:
+        id:
+          type: integer
+          example: 42
+        username:
+          type: string
+          example: zhangsan
+        email:
+          type: string
+          format: email
+          example: zhangsan@example.com
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          example: https://cdn.example.com/avatars/42.png
+        bio:
+          type: string
+          nullable: true
+          example: 资深科技博主
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-01-15T08:30:00+08:00"
+      required: [id, username, email, avatar, bio, created_at]
+
+    Article:
+      type: object
+      description: 文章实体
+      properties:
+        id:
+          type: integer
+          example: 1001
+        title:
+          type: string
+          example: 人工智能最新突破
+        summary:
+          type: string
+          example: 本文介绍了最新的大模型技术进展...
+        content:
+          type: string
+          example: 正文内容 (Markdown / HTML)...
+        cover_image:
+          type: string
+          format: uri
+          nullable: true
+          example: https://cdn.example.com/covers/1001.jpg
+        category:
+          type: string
+          example: tech
+          description: 文章分类 (channel 已重命名为 category)
+        author_id:
+          type: integer
+          example: 42
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2026-07-17T10:00:00+08:00"
+        view_count:
+          type: integer
+          example: 1024
+        like_count:
+          type: integer
+          example: 88
+        collect_count:
+          type: integer
+          example: 35
+        status:
+          type: string
+          enum: [draft, published, archived]
+          example: published
+      required:
+        [id, title, summary, content, cover_image, category, author_id,
+         published_at, view_count, like_count, collect_count, status]
+
+    Like:
+      type: object
+      description: 点赞记录实体
+      properties:
+        user_id:
+          type: integer
+          example: 42
+        article_id:
+          type: integer
+          example: 1001
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-07-17T10:05:00+08:00"
+      required: [user_id, article_id, created_at]
+
+    Collect:
+      type: object
+      description: 收藏记录实体
+      properties:
+        id:
+          type: integer
+          example: 7001
+        user_id:
+          type: integer
+          example: 42
+        article_id:
+          type: integer
+          example: 1001
+        folder_id:
+          type: integer
+          nullable: true
+          example: 30
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-07-17T10:06:00+08:00"
+      required: [id, user_id, article_id, folder_id, created_at]
+
+    CollectFolder:
+      type: object
+      description: 收藏夹实体
+      properties:
+        id:
+          type: integer
+          example: 30
+        user_id:
+          type: integer
+          example: 42
+        name:
+          type: string
+          example: 技术好文
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-06-01T12:00:00+08:00"
+      required: [id, user_id, name, created_at]
+
+    # ── Auth request schemas ─────────────────────────────────────────────────
+    RegisterRequest:
+      type: object
+      description: 注册请求体
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 32
+          example: zhangsan
+        email:
+          type: string
+          format: email
+          example: zhangsan@example.com
+        password:
+          type: string
+          format: password
+          minLength: 6
+          maxLength: 128
+          example: "Secret123!"
+      required: [username, email, password]
+
+    LoginRequest:
+      type: object
+      description: 登录请求体
+      properties:
+        username:
+          type: string
+          example: zhangsan
+        password:
+          type: string
+          format: password
+          example: "Secret123!"
+      required: [username, password]
+
+    TokenPair:
+      type: object
+      description: 登录成功返回的 Token 对
+      properties:
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIs...
+        refresh_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIs...
+        token_type:
+          type: string
+          enum: [bearer]
+          example: bearer
+      required: [access_token, refresh_token, token_type]
+
+    RefreshRequest:
+      type: object
+      description: 刷新 Access Token 请求体
+      properties:
+        refresh_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIs...
+      required: [refresh_token]
+
+    RefreshResponse:
+      type: object
+      description: 刷新成功返回新的 Access Token
+      properties:
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIs...
+        token_type:
+          type: string
+          enum: [bearer]
+          example: bearer
+      required: [access_token, token_type]
+
+    ForgotPasswordRequest:
+      type: object
+      description: 请求密码重置 (发送重置邮件)
+      properties:
+        email:
+          type: string
+          format: email
+          example: zhangsan@example.com
+      required: [email]
+
+    ResetPasswordRequest:
+      type: object
+      description: 提交新密码重置
+      properties:
+        token:
+          type: string
+          description: 邮件中携带的重置令牌
+          example: abc123-reset-token
+        new_password:
+          type: string
+          format: password
+          minLength: 6
+          maxLength: 128
+          example: "NewSecret456!"
+      required: [token, new_password]
+
+    # ── User request schemas ─────────────────────────────────────────────────
+    UpdateProfileRequest:
+      type: object
+      description: 更新当前用户资料 (avatar / bio)
+      properties:
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+          example: https://cdn.example.com/avatars/42-new.png
+        bio:
+          type: string
+          nullable: true
+          example: 专注 AI 与后端技术分享
+
+    CreateFolderRequest:
+      type: object
+      description: 创建收藏夹请求体
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          example: 技术好文
+      required: [name]
+
+    # ── News request schemas ─────────────────────────────────────────────────
+    PublishArticleRequest:
+      type: object
+      description: 发布文章请求体
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          example: 人工智能最新突破
+        summary:
+          type: string
+          maxLength: 500
+          example: 本文介绍了最新的大模型技术进展...
+        content:
+          type: string
+          example: "# 正文内容 (支持 Markdown)..."
+        cover_image:
+          type: string
+          format: uri
+          nullable: true
+          example: https://cdn.example.com/covers/new.jpg
+        category:
+          type: string
+          example: tech
+          description: 文章分类
+        status:
+          type: string
+          enum: [draft, published]
+          default: draft
+          example: published
+      required: [title, content, category]
+
+    UpdateArticleRequest:
+      type: object
+      description: 编辑文章请求体 (所有字段可选)
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 500
+        content:
+          type: string
+        cover_image:
+          type: string
+          format: uri
+          nullable: true
+        category:
+          type: string
+        status:
+          type: string
+          enum: [draft, published, archived]
+
+    # ── Interaction request schemas ──────────────────────────────────────────
+    CollectRequest:
+      type: object
+      description: 收藏请求体 (可选指定收藏夹)
+      properties:
+        folder_id:
+          type: integer
+          nullable: true
+          example: 30
+          description: 收藏夹 ID，不传则放入默认收藏
+
+    # ── Interaction status response ──────────────────────────────────────────
+    ArticleStatus:
+      type: object
+      description: 当前用户对某篇文章的交互状态
+      properties:
+        liked:
+          type: boolean
+          example: true
+        collected:
+          type: boolean
+          example: true
+      required: [liked, collected]
+
+    # ── Search response schemas ──────────────────────────────────────────────
+    SearchResult:
+      type: object
+      description: Meilisearch 搜索结果
+      properties:
+        hits:
+          type: array
+          items:
+            $ref: "#/components/schemas/Article"
+        total:
+          type: integer
+          example: 56
+        page:
+          type: integer
+          example: 1
+        page_size:
+          type: integer
+          example: 10
+      required: [hits, total, page, page_size]
+
+    SuggestResult:
+      type: object
+      description: 搜索建议 / 自动补全结果
+      properties:
+        suggestions:
+          type: array
+          items:
+            type: string
+          example: ["人工智能最新", "人工智能应用", "人工智能伦理"]
+      required: [suggestions]
+
+    # ── Error code descriptions (referenced in response descriptions) ────────
+    ErrorCode:
+      type: integer
+      description: |
+        业务错误码 (详见 info.description 中的错误码表)。
+      example: 20001
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Reusable parameters
+  # ───────────────────────────────────────────────────────────────────────────
+  parameters:
+    PageParam:
+      name: page
+      in: query
+      description: 页码 (从 1 开始)
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+
+    PageSizeParam:
+      name: page_size
+      in: query
+      description: 每页条数 (默认 10, 最大 50)
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 10
+        example: 10
+
+    ArticleIdPath:
+      name: id
+      in: path
+      description: 文章 ID
+      required: true
+      schema:
+        type: integer
+        example: 1001
+
+    CategoryFilter:
+      name: category
+      in: query
+      description: 按分类筛选 (原 channel)
+      required: false
+      schema:
+        type: string
+        example: tech
+
+    SortParam:
+      name: sort
+      in: query
+      description: 排序方式
+      required: false
+      schema:
+        type: string
+        enum: [latest, popular, most_liked]
+        default: latest
+
+    SearchQuery:
+      name: q
+      in: query
+      description: 搜索关键词
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        example: 人工智能
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Reusable responses
+  # ───────────────────────────────────────────────────────────────────────────
+  responses:
+    BadRequest:
+      description: 参数错误 (1xxxx)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            code: 10001
+            message: Missing required field
+            detail:
+              - field: email
+                error: required
+
+    Unauthorized:
+      description: 未登录或 token 无效 (20001 / 20003)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            notLoggedIn:
+              summary: 未登录
+              value: { code: 20001, message: Not logged in }
+            invalidToken:
+              summary: token 无效
+              value: { code: 20003, message: Token invalid }
+
+    Forbidden:
+      description: 无权限 (20004) — 非资源所有者
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            code: 20004
+            message: No permission
+
+    NotFound:
+      description: 资源不存在 (30001 / 30002)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            userNotFound:
+              summary: 用户不存在
+              value: { code: 30001, message: User not found }
+            articleNotFound:
+              summary: 文章不存在
+              value: { code: 30002, message: Article not found }
+
+    TooManyRequests:
+      description: 请求过于频繁 (40001)
+      headers:
+        Retry-After:
+          description: 多少秒后可重试
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            code: 40001
+            message: Too many requests
+
+    ServerError:
+      description: 服务端错误 (5xxxx)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            internal:
+              summary: 内部错误
+              value: { code: 50001, message: Internal server error }
+            db:
+              summary: 数据库错误
+              value: { code: 50002, message: Database error }
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Paths
+# ─────────────────────────────────────────────────────────────────────────────
+paths:
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Auth module — 6 endpoints
+  # ═══════════════════════════════════════════════════════════════════════════
+  /auth/register:
+    post:
+      tags: [auth]
+      summary: 用户注册
+      description: 通过用户名 / 邮箱 / 密码注册新账号。限流 3次/小时。
+      security: []  # 公开接口
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "200":
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 42
+                  username: zhangsan
+                  email: zhangsan@example.com
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: 用户登录
+      description: 使用用户名 + 密码登录，返回 Access Token 与 Refresh Token。限流 5次/分。
+      security: []  # 公开接口
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  refresh_token: eyJhbGciOiJIUzI1NiIs...
+                  token_type: bearer
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: 密码错误
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                code: 30006
+                message: Wrong password
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: 刷新 Access Token
+      description: 携带 Refresh Token 换取新的 Access Token。
+      security: []  # 使用 refresh_token 而非 bearer
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  token_type: bearer
+                message: ok
+        "401":
+          description: Refresh Token 无效或已过期
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                expired:
+                  summary: token 过期
+                  value: { code: 20002, message: Token expired }
+                invalid:
+                  summary: token 无效
+                  value: { code: 20003, message: Token invalid }
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: 用户登出
+      description: 将当前 Refresh Token 加入 Redis 黑名单使其失效。需要登录。
+      operationId: logout
+      responses:
+        "200":
+          description: 登出成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data: null
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /auth/password/forgot:
+    post:
+      tags: [auth]
+      summary: 请求密码重置
+      description: 向注册邮箱发送密码重置链接。
+      security: []  # 公开接口
+      operationId: forgotPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: 重置邮件已发送 (无论邮箱是否注册，提示一致)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data: null
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /auth/password/reset:
+    post:
+      tags: [auth]
+      summary: 提交新密码重置
+      description: 使用邮件中的重置令牌设置新密码。
+      security: []  # 公开接口
+      operationId: resetPassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: 密码重置成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data: null
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # User module — 8 endpoints (all auth-required, operate on current user)
+  # ═══════════════════════════════════════════════════════════════════════════
+  /users:
+    get:
+      tags: [user]
+      summary: 获取当前用户资料
+      description: 返回当前登录用户的个人资料信息。
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: 当前用户资料
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 42
+                  username: zhangsan
+                  email: zhangsan@example.com
+                  avatar: https://cdn.example.com/avatars/42.png
+                  bio: 资深科技博主
+                  created_at: "2026-01-15T08:30:00+08:00"
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    patch:
+      tags: [user]
+      summary: 更新当前用户资料
+      description: 更新当前用户的头像或简介。
+      operationId: updateCurrentUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: 更新成功，返回最新用户资料
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 42
+                  username: zhangsan
+                  email: zhangsan@example.com
+                  avatar: https://cdn.example.com/avatars/42-new.png
+                  bio: 专注 AI 与后端技术分享
+                  created_at: "2026-01-15T08:30:00+08:00"
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /users/collections:
+    get:
+      tags: [user]
+      summary: 我的收藏列表
+      description: 返回当前用户收藏的文章列表 (支持分页)。
+      operationId: listMyCollections
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: 收藏列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedEnvelope"
+              example:
+                code: 0
+                data:
+                  - id: 7001
+                    user_id: 42
+                    article_id: 1001
+                    folder_id: 30
+                    created_at: "2026-07-17T10:06:00+08:00"
+                total: 1
+                page: 1
+                page_size: 10
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /users/collections/folders:
+    get:
+      tags: [user]
+      summary: 我的收藏夹列表
+      description: 返回当前用户创建的所有收藏夹。
+      operationId: listMyFolders
+      responses:
+        "200":
+          description: 收藏夹列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  - id: 30
+                    user_id: 42
+                    name: 技术好文
+                    created_at: "2026-06-01T12:00:00+08:00"
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    post:
+      tags: [user]
+      summary: 创建收藏夹
+      description: 为当前用户创建一个新的收藏夹。
+      operationId: createFolder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFolderRequest"
+      responses:
+        "200":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 31
+                  user_id: 42
+                  name: 区块链
+                  created_at: "2026-07-17T12:00:00+08:00"
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /users/history:
+    get:
+      tags: [user]
+      summary: 浏览历史
+      description: 返回当前用户后端记录的浏览历史 (按时间倒序，支持分页)。
+      operationId: getHistory
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: 浏览历史列表 (data 中为文章摘要)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedEnvelope"
+              example:
+                code: 0
+                data:
+                  - id: 1001
+                    title: 人工智能最新突破
+                    category: tech
+                    published_at: "2026-07-17T10:00:00+08:00"
+                total: 12
+                page: 1
+                page_size: 10
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    delete:
+      tags: [user]
+      summary: 清空浏览历史
+      description: 清除当前用户的全部浏览记录。
+      operationId: clearHistory
+      responses:
+        "200":
+          description: 清空成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data: null
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /users/likes:
+    get:
+      tags: [user]
+      summary: 我点赞的文章
+      description: 返回当前用户点赞过的文章列表 (支持分页)。
+      operationId: listMyLikes
+      parameters:
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: 点赞文章列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedEnvelope"
+              example:
+                code: 0
+                data:
+                  - id: 1001
+                    title: 人工智能最新突破
+                    category: tech
+                    author_id: 42
+                total: 5
+                page: 1
+                page_size: 10
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # News module — 5 endpoints
+  # ═══════════════════════════════════════════════════════════════════════════
+  /news:
+    get:
+      tags: [news]
+      summary: 文章列表
+      description: 获取文章列表，支持按分类筛选、排序、关键词搜索与分页。
+      security: []  # 公开接口
+      operationId: listArticles
+      parameters:
+        - $ref: "#/components/parameters/CategoryFilter"
+        - $ref: "#/components/parameters/SortParam"
+        - name: q
+          in: query
+          description: 标题/内容关键词搜索 (可选，后端检索)
+          required: false
+          schema:
+            type: string
+            example: 人工智能
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: 文章列表 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedEnvelope"
+              example:
+                code: 0
+                data:
+                  - id: 1001
+                    title: 人工智能最新突破
+                    summary: 本文介绍了最新的大模型技术进展...
+                    cover_image: https://cdn.example.com/covers/1001.jpg
+                    category: tech
+                    author_id: 42
+                    published_at: "2026-07-17T10:00:00+08:00"
+                    view_count: 1024
+                    like_count: 88
+                    collect_count: 35
+                    status: published
+                total: 56
+                page: 1
+                page_size: 10
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    post:
+      tags: [news]
+      summary: 发布文章
+      description: 当前用户发布一篇新文章。
+      operationId: publishArticle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublishArticleRequest"
+      responses:
+        "200":
+          description: 发布成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 1002
+                  title: 人工智能最新突破
+                  category: tech
+                  status: published
+                  published_at: "2026-07-17T12:00:00+08:00"
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /news/{id}:
+    get:
+      tags: [news]
+      summary: 文章详情
+      description: |
+        获取文章详情。同时后端记录当前用户的浏览历史 (未登录不记录)。
+      security: []  # 公开接口 (但 X-User 或 bearer 可选，用于记录历史)
+      operationId: getArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      responses:
+        "200":
+          description: 文章详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 1001
+                  title: 人工智能最新突破
+                  summary: 本文介绍了最新的大模型技术进展...
+                  content: "# 正文内容 (Markdown)..."
+                  cover_image: https://cdn.example.com/covers/1001.jpg
+                  category: tech
+                  author_id: 42
+                  published_at: "2026-07-17T10:00:00+08:00"
+                  view_count: 1025
+                  like_count: 88
+                  collect_count: 35
+                  status: published
+                message: ok
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    patch:
+      tags: [news]
+      summary: 编辑自己的文章
+      description: 文章作者编辑自己的文章 (支持部分更新)。需要登录且校验作者身份。
+      operationId: updateArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateArticleRequest"
+      responses:
+        "200":
+          description: 更新成功，返回最新文章详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  id: 1001
+                  title: 人工智能最新突破 (已更新)
+                  category: tech
+                  status: published
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    delete:
+      tags: [news]
+      summary: 删除自己的文章
+      description: 文章作者删除自己的文章。需要登录且校验作者身份。
+      operationId: deleteArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      responses:
+        "200":
+          description: 删除成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data: null
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Interaction module — 5 endpoints (all auth-required)
+  # ═══════════════════════════════════════════════════════════════════════════
+  /news/{id}/like:
+    post:
+      tags: [interaction]
+      summary: 点赞文章
+      description: 当前用户点赞指定文章 (幂等操作，重复点赞返回成功或 30007)。
+      operationId: likeArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      responses:
+        "200":
+          description: 点赞成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  like_count: 89
+                message: ok
+        "400":
+          description: 重复点赞
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                code: 30007
+                message: Already liked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    delete:
+      tags: [interaction]
+      summary: 取消点赞
+      description: 当前用户取消对指定文章的点赞。
+      operationId: unlikeArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      responses:
+        "200":
+          description: 取消成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  like_count: 88
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /news/{id}/collect:
+    post:
+      tags: [interaction]
+      summary: 收藏文章
+      description: 当前用户收藏指定文章，可指定收藏夹 folder_id。
+      operationId: collectArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectRequest"
+      responses:
+        "200":
+          description: 收藏成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  collect_count: 36
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+    delete:
+      tags: [interaction]
+      summary: 取消收藏
+      description: 当前用户取消对指定文章的收藏。
+      operationId: uncollectArticle
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      responses:
+        "200":
+          description: 取消成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  collect_count: 35
+                message: ok
+        "400":
+          description: 未收藏该文章
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                code: 30008
+                message: Not collected
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /news/{id}/status:
+    get:
+      tags: [interaction]
+      summary: 当前用户的交互状态
+      description: 返回当前登录用户对指定文章的点赞/收藏状态。
+      operationId: getArticleStatus
+      parameters:
+        - $ref: "#/components/parameters/ArticleIdPath"
+      responses:
+        "200":
+          description: 交互状态
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  liked: true
+                  collected: true
+                message: ok
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # Search module — 2 endpoints (Meilisearch)
+  # ═══════════════════════════════════════════════════════════════════════════
+  /search/articles:
+    get:
+      tags: [search]
+      summary: 全文搜索文章
+      description: 通过 Meilisearch 对文章进行全文检索 (支持分类、分页)。限流 30次/分。
+      security: []  # 公开接口
+      operationId: searchArticles
+      parameters:
+        - $ref: "#/components/parameters/SearchQuery"
+        - $ref: "#/components/parameters/CategoryFilter"
+        - $ref: "#/components/parameters/PageParam"
+        - $ref: "#/components/parameters/PageSizeParam"
+      responses:
+        "200":
+          description: 搜索结果 (分页)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  hits:
+                    - id: 1001
+                      title: 人工智能最新突破
+                      summary: 本文介绍了最新的大模型技术进展...
+                      category: tech
+                      author_id: 42
+                  total: 56
+                  page: 1
+                  page_size: 10
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: 搜索引擎异常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                code: 50003
+                message: Search engine error
+
+  /search/suggest:
+    get:
+      tags: [search]
+      summary: 搜索建议 / 自动补全
+      description: 根据前缀返回搜索建议词 (Meilisearch 建议)。限流 30次/分。
+      security: []  # 公开接口
+      operationId: searchSuggest
+      parameters:
+        - $ref: "#/components/parameters/SearchQuery"
+      responses:
+        "200":
+          description: 搜索建议列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+              example:
+                code: 0
+                data:
+                  suggestions:
+                    - 人工智能最新
+                    - 人工智能应用
+                    - 人工智能伦理
+                message: ok
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: 搜索引擎异常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              example:
+                code: 50003
+                message: Search engine error

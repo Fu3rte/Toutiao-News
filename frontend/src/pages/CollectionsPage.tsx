@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FolderOpen } from 'lucide-react'
-import { listArticles, listFolders } from '@/api'
-import type { Article, CollectFolder } from '@/api'
-import { useAuth } from '@/context/AuthContext'
-import { useToast } from '@/context/ToastContext'
-import { NewsCard } from '@/components/NewsCard'
-import { CardSkeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
+import { listArticles } from '@/entities/article'
+import { listFolders } from '@/entities/collect-folder'
+import type { Article } from '@/entities/article'
+import type { CollectFolder } from '@/entities/collect-folder'
+import { useAuth } from '@/app/providers/AuthContext'
+import { useToast } from '@/app/providers/ToastContext'
+import { NewsCard } from '@/shared/components/NewsCard'
+import { CardSkeleton } from '@/shared/ui/skeleton'
+import { cn } from '@/shared/lib/utils'
 
 export function CollectionsPage() {
   const { isAuthed, loading } = useAuth()

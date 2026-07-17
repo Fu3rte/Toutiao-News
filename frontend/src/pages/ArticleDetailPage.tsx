@@ -3,22 +3,14 @@ import { useParams, useNavigate } from 'react-router-dom'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Heart, Bookmark, MessageCircle, Share2, ArrowLeft } from 'lucide-react'
-import type { Article } from '@/api'
-import {
-  getArticle,
-  getArticleStatus,
-  listArticles,
-  likeArticle,
-  unlikeArticle,
-  collectArticle,
-  uncollectArticle,
-} from '@/api'
-import { useToast } from '@/context/ToastContext'
-import { useAuth } from '@/context/AuthContext'
-import { timeAgo } from '@/lib/time'
-import { NewsCard } from '@/components/NewsCard'
-import { CardSkeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
+import { getArticle, getArticleStatus, listArticles, type Article } from '@/entities/article'
+import { likeArticle, unlikeArticle, collectArticle, uncollectArticle } from '@/features/article-interactions'
+import { useToast } from '@/app/providers/ToastContext'
+import { useAuth } from '@/app/providers/AuthContext'
+import { timeAgo } from '@/shared/lib/time'
+import { NewsCard } from '@/shared/components/NewsCard'
+import { CardSkeleton } from '@/shared/ui/skeleton'
+import { cn } from '@/shared/lib/utils'
 
 /* ── markdown element styling (§3.3) ── */
 const mdComponents: Components = {

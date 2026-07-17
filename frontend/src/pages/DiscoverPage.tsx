@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Flame, TrendingUp } from 'lucide-react'
-import { listArticles, type Article } from '@/api'
-import { useToast } from '@/context/ToastContext'
-import { NewsCard } from '@/components/NewsCard'
-import { CATEGORIES } from '@/components/CategoryTabs'
-import { CardSkeleton } from '@/components/ui/skeleton'
-import { cn } from '@/lib/utils'
+import { listArticles, type Article } from '@/entities/article'
+import { useToast } from '@/app/providers/ToastContext'
+import { NewsCard } from '@/shared/components/NewsCard'
+import { CATEGORIES } from '@/app/layout/CategoryTabs'
+import { CardSkeleton } from '@/shared/ui/skeleton'
+import { cn } from '@/shared/lib/utils'
 
 /** 热榜 rank badge colours: gold / silver / bronze for 1 / 2 / 3. */
 const RANK_BG: Record<number, string> = {

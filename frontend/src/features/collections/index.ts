@@ -1,0 +1,1 @@
+export { listCollections } from './api'

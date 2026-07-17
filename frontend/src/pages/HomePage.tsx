@@ -1,13 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import type { TouchEvent, UIEvent } from 'react'
-import type { Article } from '@/api'
-import { listArticles } from '@/api'
-import { NewsCard } from '@/components/NewsCard'
-import { CategoryTabs, CATEGORIES } from '@/components/CategoryTabs'
-import { CardSkeleton } from '@/components/ui/skeleton'
-import { RefreshCw, Loader2 } from 'lucide-react'
-import { useToast } from '@/context/ToastContext'
-import { cn } from '@/lib/utils'
+import { listArticles, type Article } from '@/entities/article'
+import { NewsCard } from '@/shared/components/NewsCard'
+import { CategoryTabs, CATEGORIES } from '@/app/layout/CategoryTabs'
+import { CardSkeleton } from '@/shared/ui/skeleton'
+import { RefreshCw, Loader2, Inbox } from 'lucide-react'
+import { useToast } from '@/app/providers/ToastContext'
+import { cn } from '@/shared/lib/utils'
 
 const PAGE_SIZE = 10
 const REFRESH_PULL_MIN = 60
@@ -128,7 +127,7 @@ export function HomePage() {
           <CardSkeleton rows={4} />
         ) : data.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-muted-foreground">
-            <div className="mb-3 text-4xl">📭</div>
+            <Inbox className="mb-3 h-10 w-10 text-muted-foreground" />
             <p className="text-sm">暂无内容，看看其他频道吧</p>
           </div>
         ) : (
