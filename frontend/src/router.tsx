@@ -21,6 +21,7 @@ export const router = createBrowserRouter([
       { path: '/discover', element: <DiscoverPage /> },
       { path: '/collections', element: <CollectionsPage /> },
       { path: '/profile', element: <ProfilePage /> },
+      { path: '/history', element: <HistoryPage /> },
       { path: '/profile/edit', element: <Navigate to="/profile" replace /> },
     ],
   },
@@ -30,6 +31,5 @@ export const router = createBrowserRouter([
   { path: '/register', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
-  { path: '/history', element: <HistoryPage /> },
   { path: '/publish', element: <PublishPage /> },
 ])
