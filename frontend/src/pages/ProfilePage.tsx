@@ -1,10 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { updateCurrentUser } from '@/entities/user'
-import { ApiError } from '@/shared/api'
 import type { User } from '@/entities/user'
-import { useAuth } from '@/app/providers/AuthContext'
-import { useToast } from '@/app/providers/ToastContext'
+import { useAuth } from '@/features/auth'
+import { useUpdateProfile } from '@/features/edit-profile'
+import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
 import {
@@ -93,21 +92,23 @@ function EditSection({
   const { refreshUser } = useAuth()
   const { show } = useToast()
   const [bio, setBio] = useState(user.bio ?? '')
-  const [saving, setSaving] = useState(false)
+  const updateProfile = useUpdateProfile()
 
-  async function handleSave() {
-    setSaving(true)
-    try {
-      await updateCurrentUser({ bio: bio || null })
-      await refreshUser()
-      onDone()
-      show('已保存')
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : '保存失败，请稍后重试'
-      show(msg)
-    } finally {
-      setSaving(false)
-    }
+  function handleSave() {
+    updateProfile.mutate(
+      { bio: bio || null },
+      {
+        onSuccess: async () => {
+          await refreshUser()
+          onDone()
+          show('已保存')
+        },
+        onError: (e) => {
+          const msg = e instanceof Error ? e.message : '保存失败，请重试'
+          show(msg)
+        },
+      },
+    )
   }
 
   return (
@@ -163,12 +164,12 @@ function EditSection({
           variant="secondary"
           className="flex-1"
           onClick={onDone}
-          disabled={saving}
+          disabled={updateProfile.isPending}
         >
           取消
         </Button>
-        <Button className="flex-1" onClick={handleSave} disabled={saving}>
-          {saving ? '保存中…' : '保存'}
+        <Button className="flex-1" onClick={handleSave} disabled={updateProfile.isPending}>
+          {updateProfile.isPending ? '保存中…' : '保存'}
         </Button>
       </div>
     </div>
@@ -203,13 +204,9 @@ function EntryRow({
 }
 
 export function ProfilePage() {
-  const { user, isAuthed, loading, signOut } = useAuth()
+  const { user, loading, signOut } = useAuth()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
-
-  useEffect(() => {
-    if (!loading && !isAuthed) navigate('/login')
-  }, [isAuthed, loading, navigate])
 
   if (loading) {
     return (

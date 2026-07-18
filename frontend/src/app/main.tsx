@@ -3,15 +3,19 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import './index.css'
 import { router } from './router'
-import { AuthProvider } from './providers/AuthContext'
-import { ToastProvider } from './providers/ToastContext'
+import { useAuthStore } from '@/features/auth'
+import { QueryProvider } from '@/shared/api/queryClient'
+import { ToastProvider } from '@/shared/ui/toast'
+
+// Resolve the current user once on boot if a token is present.
+useAuthStore.getState().hydrate()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
+    <QueryProvider>
       <ToastProvider>
         <RouterProvider router={router} />
       </ToastProvider>
-    </AuthProvider>
+    </QueryProvider>
   </StrictMode>,
 )

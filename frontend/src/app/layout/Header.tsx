@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../providers/AuthContext'
+import { useAuth } from '@/features/auth'
 
 /** Fixed top bar — brand blue, logo + name left, search + avatar right. */
 export function Header() {

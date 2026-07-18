@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { register } from '@/features/auth'
-import { ApiError } from '@/shared/api'
-import { useToast } from '@/app/providers/ToastContext'
+import { useRegister } from '@/features/auth'
+import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
 
@@ -18,10 +17,10 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [showPwd, setShowPwd] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const register = useRegister()
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
     if (!username.trim()) {
@@ -41,16 +40,19 @@ export function RegisterPage() {
       show('两次输入的密码不一致')
       return
     }
-    setSubmitting(true)
-    try {
-      await register(username.trim(), email.trim(), password)
-      show('注册成功')
-      navigate('/login')
-    } catch (err) {
-      show(err instanceof ApiError ? err.message : '注册失败，请稍后重试')
-    } finally {
-      setSubmitting(false)
-    }
+    register.mutate(
+      { username: username.trim(), email: email.trim(), password },
+      {
+        onSuccess: () => {
+          show('注册成功')
+          navigate('/login')
+        },
+        onError: (e) => {
+          const msg = e instanceof Error ? e.message : '注册失败，请稍后重试'
+          show(msg)
+        },
+      },
+    )
   }
 
   return (
@@ -145,8 +147,8 @@ export function RegisterPage() {
 
             {error && <p className="text-xs text-destructive">{error}</p>}
 
-            <Button type="submit" disabled={submitting} className="w-full h-11 rounded-[10px] text-base">
-              {submitting ? '注册中…' : '注册'}
+            <Button type="submit" disabled={register.isPending} className="w-full h-11 rounded-[10px] text-base">
+              {register.isPending ? '注册中…' : '注册'}
             </Button>
           </form>
 

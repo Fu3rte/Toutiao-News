@@ -1,3 +1,5 @@
+import axios, { type AxiosInstance } from 'axios'
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
 
 /** Thrown when a backend response carries `code !== 0`. */
@@ -47,34 +49,36 @@ export interface RequestOptions {
   signal?: AbortSignal
 }
 
-/** Wraps fetch with the envelope, auth header, and optional GET caching. */
-async function request<T>(method: string, path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
-  const url = `${API_URL}${path}`
-  const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+/* ── axios instance ── */
+const http: AxiosInstance = axios.create({ baseURL: API_URL })
+
+// Attach the JWT to every request.
+http.interceptors.request.use((config) => {
   const token = readToken()
-  if (token) headers['Authorization'] = `Bearer ${token}`
+  if (token) config.headers.set('Authorization', `Bearer ${token}`)
+  return config
+})
 
-  const init: RequestInit = { method, headers, signal: opts.signal }
-  if (body !== undefined) init.body = JSON.stringify(body)
-
-  const cacheKey = `${method}:${url}`
-  if (method === 'GET' && opts.cache !== false) {
-    const hit = cacheGet<T>(cacheKey)
-    if (hit) return hit
-  }
-
-  const res = await fetch(url, init)
-  // Envelope is always JSON (SuccessEnvelope / ErrorEnvelope)
-  const json = (await res.json()) as { code: number; data: T; message: string }
-
-  if (json.code !== 0) {
-    throw new ApiError(json.code, json.message || res.statusText)
-  }
-
-  if (method === 'GET' && opts.cache !== false) cacheSet(cacheKey, json.data, opts.ttl)
-  return json.data
-}
+// Unwrap the {code,data,message} envelope; reject on code !== 0.
+http.interceptors.response.use(
+  (response) => {
+    const payload = response.data as { code: number; data: unknown; message: string }
+    if (payload && typeof payload.code === 'number' && payload.code !== 0) {
+      throw new ApiError(payload.code, payload.message || response.statusText)
+    }
+    // Replace response.data with the unwrapped `data` so callers see it directly.
+    response.data = payload.data
+    return response
+  },
+  (error) => {
+    // Map an envelope-shaped error response into an ApiError too.
+    const data = error?.response?.data
+    if (data && typeof data.code === 'number' && data.code !== 0) {
+      return Promise.reject(new ApiError(data.code, data.message || error.message))
+    }
+    return Promise.reject(error)
+  },
+)
 
 function qs(params?: Record<string, string | number | boolean | undefined>): string {
   if (!params) return ''
@@ -88,8 +92,24 @@ function invalidate(prefix: string) {
   for (const key of cache.keys()) {
     // key is "GET:http://.../path..." — strip host, compare path tail
     const m = key.match(/^GET:.+(\/api.+)$/)
-    if (m && m[1].startsWith(prefix)) cache.delete(key)
+    const path = m?.[1].replace(/^\/api/, '')
+    if (path?.startsWith(prefix)) cache.delete(key)
   }
+}
+
+/** Wraps axios with optional GET caching. Returns unwrapped `data`. */
+async function request<T>(method: string, path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
+  const cacheKey = `${method}:${API_URL}${path}`
+
+  if (method === 'GET' && opts.cache !== false) {
+    const hit = cacheGet<T>(cacheKey)
+    if (hit) return hit
+  }
+
+  const res = await http.request<T>({ method, url: path, data: body, signal: opts.signal })
+
+  if (method === 'GET' && opts.cache !== false) cacheSet(cacheKey, res.data, opts.ttl)
+  return res.data
 }
 
 export const api = {

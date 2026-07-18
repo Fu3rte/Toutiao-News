@@ -12,6 +12,7 @@ import { HistoryPage } from '../pages/HistoryPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { PublishPage } from '../pages/PublishPage'
 import { DiscoverPage } from '../pages/DiscoverPage'
+import { RequireAuth } from './guards/RequireAuth'
 
 export const router = createBrowserRouter([
   {
@@ -19,9 +20,9 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/discover', element: <DiscoverPage /> },
-      { path: '/collections', element: <CollectionsPage /> },
-      { path: '/profile', element: <ProfilePage /> },
-      { path: '/history', element: <HistoryPage /> },
+      { path: '/collections', element: <RequireAuth><CollectionsPage /></RequireAuth> },
+      { path: '/profile', element: <RequireAuth><ProfilePage /></RequireAuth> },
+      { path: '/history', element: <RequireAuth><HistoryPage /></RequireAuth> },
       { path: '/profile/edit', element: <Navigate to="/profile" replace /> },
     ],
   },
@@ -31,5 +32,5 @@ export const router = createBrowserRouter([
   { path: '/register', element: <RegisterPage /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/reset-password', element: <ResetPasswordPage /> },
-  { path: '/publish', element: <PublishPage /> },
+  { path: '/publish', element: <RequireAuth><PublishPage /></RequireAuth> },
 ])

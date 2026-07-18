@@ -8,7 +8,7 @@ type Variant = 'text' | 'left-image' | 'banner' | 'triple'
  * News card with the 4 variants from design doc §3.3.
  * Variant is auto-picked from cover_image when not forced.
  */
-export function NewsCard({
+export function ArticleCard({
   article,
   variant,
   onTap,

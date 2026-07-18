@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Search, X } from 'lucide-react'
-import { searchSuggest, searchArticles } from '@/features/search'
-import type { Article } from '@/entities/article'
-import { useToast } from '@/app/providers/ToastContext'
-import { NewsCard } from '@/shared/components/NewsCard'
+import { useSearchArticles, useSearchSuggest } from '@/features/search'
+import { ArticleCard, type Article } from '@/entities/article'
+import { useToast } from '@/shared/ui/toast'
 import { CardSkeleton } from '@/shared/ui/skeleton'
 import { cn } from '@/shared/lib/utils'
 
@@ -17,110 +16,88 @@ export function SearchPage() {
 
   const inputRef = useRef<HTMLInputElement>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const aliveRef = useRef(true)
 
   const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<Article[]>([])
-  const [loading, setLoading] = useState(false)
+  const [debounced, setDebounced] = useState('')
   const [hasSearched, setHasSearched] = useState(false)
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [showSuggestions, setShowSuggestions] = useState(false)
+
+  const { data: suggestRes } = useSearchSuggest(debounced)
+  const suggestions = suggestRes?.suggestions ?? []
+
+  const {
+    data: articlesRes,
+    isFetching: loading,
+    error,
+  } = useSearchArticles(debounced, { page_size: 20 })
+
+  const hits: Article[] = articlesRes?.hits ?? []
+
+  // Surface errors without clobbering the inline empty state.
+  useEffect(() => {
+    if (error) {
+      show(error instanceof Error ? error.message : '搜索失败')
+      setHasSearched(true)
+    }
+  }, [error, show])
+
+  // Mark "searched" once results land.
+  useEffect(() => {
+    if (!loading && articlesRes) setHasSearched(true)
+  }, [loading, articlesRes])
 
   // Auto-focus the input on mount.
   useEffect(() => {
     inputRef.current?.focus()
   }, [])
 
-  // Tear down in-flight timers / async work on unmount.
+  // Tear down in-flight debounce on unmount.
   useEffect(() => {
     return () => {
-      aliveRef.current = false
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
   }, [])
 
-  function runSearch(term: string) {
-    const q = term.trim()
-    if (!q) return
-    // A manual submit cancels any pending debounce to avoid a duplicate call.
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-      debounceRef.current = null
-    }
-    setShowSuggestions(false)
-    setLoading(true)
-    setHasSearched(false)
-    searchArticles(q, { page_size: 20 })
-      .then((res) => {
-        if (aliveRef.current) setHits(res.hits)
-      })
-      .catch((e: unknown) => {
-        if (aliveRef.current) {
-          show(e instanceof Error ? e.message : '搜索失败')
-          setHits([])
-        }
-      })
-      .finally(() => {
-        if (aliveRef.current) {
-          setLoading(false)
-          setHasSearched(true)
-        }
-      })
-  }
-
-  function handleChange(value: string) {
+  function scheduleSearch(value: string) {
     setQuery(value)
     if (debounceRef.current) clearTimeout(debounceRef.current)
     const q = value.trim()
     if (q === '') {
-      setSuggestions([])
-      setShowSuggestions(false)
+      setDebounced('')
+      setHasSearched(false)
       return
     }
-    // Debounced search (300ms): fetch suggestions, then run the full search
-    // once the debounce settles on a non-empty query.
     debounceRef.current = setTimeout(() => {
-      searchSuggest(q)
-        .then((res) => {
-          if (aliveRef.current) {
-            setSuggestions(res.suggestions)
-            setShowSuggestions(true)
-          }
-        })
-        .catch(() => {
-          // Suggestions are auxiliary; swallow errors to avoid noisy toasts.
-          if (aliveRef.current) setSuggestions([])
-        })
-      runSearch(q)
+      setDebounced(q)
     }, 300)
   }
 
+  function runSearch(term: string) {
+    const q = term.trim()
+    if (!q) return
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current)
+      debounceRef.current = null
+    }
+    setQuery(q)
+    setDebounced(q)
+    inputRef.current?.blur()
+  }
+
   function handlePickSuggestion(s: string) {
-    setQuery(s)
-    setSuggestions([])
-    setShowSuggestions(false)
     runSearch(s)
   }
 
   function handleTagTap(tag: string) {
-    setQuery(tag)
-    setSuggestions([])
-    setShowSuggestions(false)
     runSearch(tag)
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === 'Enter') {
-      setShowSuggestions(false)
-      runSearch(query)
-    }
+    if (e.key === 'Enter') runSearch(query)
   }
 
   function handleClear() {
     setQuery('')
-    setSuggestions([])
-    setShowSuggestions(false)
-    setHits([])
+    setDebounced('')
     setHasSearched(false)
     inputRef.current?.focus()
   }
@@ -143,7 +120,7 @@ export function SearchPage() {
             <input
               ref={inputRef}
               value={query}
-              onChange={(e) => handleChange(e.target.value)}
+              onChange={(e) => scheduleSearch(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="搜索新闻、话题"
               className="h-9 w-full rounded-[10px] bg-muted pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground outline-none"
@@ -160,7 +137,7 @@ export function SearchPage() {
           </div>
 
           {/* Suggestion dropdown overlays the bar, anchored below the input. */}
-          {showSuggestions && suggestions.length > 0 && (
+          {debounced !== '' && suggestions.length > 0 && (
             <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-[10px] border border-border bg-surface shadow-[0_2px_8px_var(--shadow-color)]">
               {suggestions.map((s) => (
                 <button
@@ -188,11 +165,9 @@ export function SearchPage() {
           </div>
         ) : hits.length > 0 ? (
           <div className="space-y-3">
-            <p className="pb-1 text-xs text-muted-foreground">
-              共 {hits.length} 条结果
-            </p>
+            <p className="pb-1 text-xs text-muted-foreground">共 {hits.length} 条结果</p>
             {hits.map((a, i) => (
-              <NewsCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
+              <ArticleCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
             ))}
           </div>
         ) : (

@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Flame, TrendingUp } from 'lucide-react'
-import { listArticles, type Article } from '@/entities/article'
-import { useToast } from '@/app/providers/ToastContext'
-import { NewsCard } from '@/shared/components/NewsCard'
-import { CATEGORIES } from '@/app/layout/CategoryTabs'
+import { ARTICLE_CATEGORIES, ArticleCard, useArticles } from '@/entities/article'
+import { useToast } from '@/shared/ui/toast'
 import { CardSkeleton } from '@/shared/ui/skeleton'
 import { cn } from '@/shared/lib/utils'
 
@@ -25,7 +23,7 @@ const TAG_TINTS = [
 
 /** Topic tags derived from the seeded channels plus a few editorial seeds. */
 const TAGS: string[] = [
-  ...CATEGORIES.map((c) => c.label),
+  ...ARTICLE_CATEGORIES.map((category) => category.label),
   '人工智能',
   '大模型',
   '新能源汽车',
@@ -43,41 +41,16 @@ export function DiscoverPage() {
   const navigate = useNavigate()
   const { show } = useToast()
 
-  const [hot, setHot] = useState<Article[]>([])
-  const [hotLoading, setHotLoading] = useState(true)
-
-  const [feed, setFeed] = useState<Article[]>([])
-  const [feedLoading, setFeedLoading] = useState(true)
+  const { data: hotRes, isLoading: hotLoading, error: hotError } = useArticles({ sort: 'most_liked', page_size: 3 })
+  const { data: feedRes, isLoading: feedLoading, error: feedError } = useArticles({ page_size: 10 })
 
   useEffect(() => {
-    let alive = true
+    if (hotError) show('热榜加载失败')
+    if (feedError) show('推荐加载失败')
+  }, [feedError, hotError, show])
 
-    listArticles({ sort: 'most_liked', page_size: 3 })
-      .then((res) => {
-        if (alive) setHot(res.data)
-      })
-      .catch((e) => {
-        if (alive) show(e?.message ? String(e.message) : '热榜加载失败')
-      })
-      .finally(() => {
-        if (alive) setHotLoading(false)
-      })
-
-    listArticles({ page_size: 10 })
-      .then((res) => {
-        if (alive) setFeed(res.data)
-      })
-      .catch((e) => {
-        if (alive) show(e?.message ? String(e.message) : '推荐加载失败')
-      })
-      .finally(() => {
-        if (alive) setFeedLoading(false)
-      })
-
-    return () => {
-      alive = false
-    }
-  }, [show])
+  const hot = hotRes?.data ?? []
+  const feed = feedRes?.data ?? []
 
   return (
     <div className="min-h-screen bg-background">
@@ -163,7 +136,7 @@ export function DiscoverPage() {
         ) : (
           <div className="space-y-3">
             {feed.map((a, i) => (
-              <NewsCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
+              <ArticleCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
             ))}
           </div>
         )}

@@ -1,55 +1,26 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect } from 'react'
 import { Trash2 } from 'lucide-react'
-import { clearHistory, getHistory } from '@/features/history'
-import type { Article } from '@/entities/article'
-import { useAuth } from '@/app/providers/AuthContext'
-import { useToast } from '@/app/providers/ToastContext'
-import { NewsCard } from '@/shared/components/NewsCard'
+import { useHistory, useClearHistory } from '@/features/history'
+import { ArticleCard, type Article } from '@/entities/article'
+import { useToast } from '@/shared/ui/toast'
 import { CardSkeleton } from '@/shared/ui/skeleton'
 import { dayGroup } from '@/shared/lib/time'
 
 export function HistoryPage() {
-  const { isAuthed, loading } = useAuth()
-  const navigate = useNavigate()
   const { show } = useToast()
 
-  useEffect(() => {
-    if (!loading && !isAuthed) navigate('/login')
-  }, [loading, isAuthed, navigate])
+  const { data, isLoading, isError } = useHistory()
+  const clearHistory = useClearHistory()
 
-  const [articles, setArticles] = useState<Article[]>([])
-  const [loadingData, setLoadingData] = useState(true)
+  const articles = data?.data ?? []
 
   useEffect(() => {
-    let active = true
-    ;(async () => {
-      try {
-        const res = await getHistory()
-        if (active) setArticles(res.data)
-      } catch {
-        if (active) {
-          setArticles([])
-          show('浏览历史加载失败')
-        }
-      } finally {
-        if (active) setLoadingData(false)
-      }
-    })()
-    return () => {
-      active = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (isError) show('浏览历史加载失败')
+  }, [isError, show])
 
-  async function handleClear() {
+  function handleClear() {
     if (!window.confirm('确定清空全部浏览历史？')) return
-    try {
-      await clearHistory()
-      setArticles([])
-    } catch {
-      show('清空失败，请重试')
-    }
+    clearHistory.mutate()
   }
 
   // Group preserving order: walk the list, emit a header whenever the dayGroup key changes.
@@ -72,7 +43,7 @@ export function HistoryPage() {
         </button>
       </div>
 
-      {loadingData ? (
+      {isLoading ? (
         <CardSkeleton />
       ) : articles.length === 0 ? (
         <div className="flex items-center justify-center py-24 text-muted-foreground">暂无浏览记录</div>
@@ -85,7 +56,7 @@ export function HistoryPage() {
               </div>
               <div className="space-y-3 px-4">
                 {g.items.map((a, i) => (
-                  <NewsCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
+                  <ArticleCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
                 ))}
               </div>
             </section>

@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Heart, Bookmark, MessageCircle, Share2, ArrowLeft } from 'lucide-react'
-import { getArticle, getArticleStatus, listArticles, type Article } from '@/entities/article'
-import { likeArticle, unlikeArticle, collectArticle, uncollectArticle } from '@/features/article-interactions'
-import { useToast } from '@/app/providers/ToastContext'
-import { useAuth } from '@/app/providers/AuthContext'
+import { ArticleCard, useArticle, useArticles } from '@/entities/article'
+import { useArticleStatus, useToggleLike, useToggleCollect } from '@/features/article-interactions'
+import { useToast } from '@/shared/ui/toast'
+import { useAuth } from '@/features/auth'
 import { timeAgo } from '@/shared/lib/time'
-import { NewsCard } from '@/shared/components/NewsCard'
 import { CardSkeleton } from '@/shared/ui/skeleton'
 import { cn } from '@/shared/lib/utils'
 
@@ -31,45 +29,16 @@ export function ArticleDetailPage() {
   const { show } = useToast()
   const { isAuthed } = useAuth()
 
-  const [article, setArticle] = useState<Article | null>(null)
-  const [liked, setLiked] = useState(false)
-  const [collected, setCollected] = useState(false)
-  const [related, setRelated] = useState<Article[]>([])
-  const [loading, setLoading] = useState(true)
-  const [failed, setFailed] = useState(false)
+  const { data: article, isLoading, isError } = useArticle(id)
+  const { data: status } = useArticleStatus(id, isAuthed)
+  const { data: relatedRes } = useArticles({ page_size: 6 })
+  const toggleLike = useToggleLike(id)
+  const toggleCollect = useToggleCollect(id)
 
-  useEffect(() => {
-    let active = true
-    if (!idParam || Number.isNaN(id)) {
-      setFailed(true)
-      setLoading(false)
-      return
-    }
-    ;(async () => {
-      try {
-        const [art, status] = await Promise.all([
-          getArticle(id),
-          getArticleStatus(id).catch(() => ({ liked: false, collected: false })),
-        ])
-        if (!active) return
-        setArticle(art)
-        setLiked(status.liked)
-        setCollected(status.collected)
-        const rel = await listArticles({ page_size: 6 })
-        if (active) setRelated(rel.data.filter((a) => a.id !== art.id).slice(0, 6))
-      } catch {
-        if (active) {
-          setFailed(true)
-          show('文章加载失败')
-        }
-      } finally {
-        if (active) setLoading(false)
-      }
-    })()
-    return () => {
-      active = false
-    }
-  }, [id, idParam])
+  const liked = status?.liked ?? false
+  const collected = status?.collected ?? false
+
+  const related = relatedRes?.data?.filter((a) => a.id !== article?.id).slice(0, 6) ?? []
 
   async function requireAuth(): Promise<boolean> {
     if (!isAuthed) {
@@ -79,30 +48,14 @@ export function ArticleDetailPage() {
     return true
   }
 
-  async function toggleLike() {
+  async function handleLike() {
     if (!(await requireAuth()) || !article) return
-    const prev = liked
-    setLiked(!prev)
-    try {
-      if (prev) await unlikeArticle(article.id)
-      else await likeArticle(article.id)
-    } catch {
-      setLiked(prev)
-      show('点赞失败，请重试')
-    }
+    toggleLike.mutate(liked, { onError: () => show('点赞失败，请重试') })
   }
 
-  async function toggleCollect() {
+  async function handleCollect() {
     if (!(await requireAuth()) || !article) return
-    const prev = collected
-    setCollected(!prev)
-    try {
-      if (prev) await uncollectArticle(article.id)
-      else await collectArticle(article.id)
-    } catch {
-      setCollected(prev)
-      show('收藏失败，请重试')
-    }
+    toggleCollect.mutate(collected, { onError: () => show('收藏失败，请重试') })
   }
 
   function onComment() {
@@ -129,7 +82,7 @@ export function ArticleDetailPage() {
   }
 
   /* ── loading ── */
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-background">
         <header className="sticky top-0 z-40 flex h-14 items-center gap-2 bg-surface px-3 shadow-[0_2px_8px_var(--shadow-color)]">
@@ -144,7 +97,7 @@ export function ArticleDetailPage() {
   }
 
   /* ── error / missing ── */
-  if (failed || !article) {
+  if (isError || !article) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6 text-center">
         <p className="text-muted-foreground">文章加载失败或不存在</p>
@@ -201,7 +154,7 @@ export function ArticleDetailPage() {
             <div className="no-scrollbar flex gap-3 overflow-x-auto">
               {related.map((a) => (
                 <div key={a.id} className="w-[280px] shrink-0">
-                  <NewsCard article={a} variant="left-image" />
+                  <ArticleCard article={a} variant="left-image" />
                 </div>
               ))}
             </div>
@@ -212,13 +165,13 @@ export function ArticleDetailPage() {
       {/* bottom sticky interaction rail (§3.4 style) */}
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex max-w-[430px] items-center justify-around py-2">
-          <button onClick={toggleLike} className="flex flex-1 flex-col items-center gap-1 py-1">
+          <button onClick={handleLike} className="flex flex-1 flex-col items-center gap-1 py-1">
             <Heart className={cn('h-6 w-6', liked && 'fill-brand text-brand', !liked && 'text-subtle')} />
             <span className={cn('text-xs', liked ? 'text-brand' : 'text-subtle')}>
               {article.like_count + (liked ? 1 : 0)}
             </span>
           </button>
-          <button onClick={toggleCollect} className="flex flex-1 flex-col items-center gap-1 py-1">
+          <button onClick={handleCollect} className="flex flex-1 flex-col items-center gap-1 py-1">
             <Bookmark
               className={cn('h-6 w-6', collected && 'fill-brand text-brand', !collected && 'text-subtle')}
             />

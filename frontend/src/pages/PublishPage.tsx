@@ -1,33 +1,26 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { publishArticle } from '@/features/publish'
-import { ApiError } from '@/shared/api'
-import { useAuth } from '@/app/providers/AuthContext'
-import { useToast } from '@/app/providers/ToastContext'
+import { usePublishArticle } from '@/features/publish'
+import { ARTICLE_CATEGORIES } from '@/entities/article'
+import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { Camera } from 'lucide-react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
-const CATEGORIES = ['科技', '财经', '体育', '娱乐', '国际', '教育'] as const
-
 export function PublishPage() {
-  const { isAuthed, loading } = useAuth()
   const { show } = useToast()
   const navigate = useNavigate()
   const fileRef = useRef<HTMLInputElement>(null)
 
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [category, setCategory] = useState<string>(CATEGORIES[0])
+  const [category, setCategory] = useState<(typeof ARTICLE_CATEGORIES)[number]['value']>(ARTICLE_CATEGORIES[0].value)
   const [coverImage, setCoverImage] = useState<string | null>(null)
   const [preview, setPreview] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (!loading && !isAuthed) navigate('/login')
-  }, [isAuthed, loading, navigate])
+  const publish = usePublishArticle()
 
   const onPickFile = useCallback(() => {
     fileRef.current?.click()
@@ -46,7 +39,7 @@ export function PublishPage() {
     [],
   )
 
-  async function handleSubmit() {
+  function handleSubmit() {
     if (!title.trim()) {
       show('请输入标题')
       return
@@ -55,33 +48,26 @@ export function PublishPage() {
       show('请输入正文内容')
       return
     }
-    setSubmitting(true)
-    try {
-      const article = await publishArticle({
+    publish.mutate(
+      {
         title: title.trim(),
         content,
         category,
         cover_image: coverImage || null,
         status: 'published',
-      })
-      show('发布成功')
-      navigate(`/article/${article.id}`)
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : '发布失败，请稍后重试'
-      show(msg)
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-brand" />
-      </div>
+      },
+      {
+        onSuccess: (article) => {
+          show('发布成功')
+          navigate(`/article/${article.id}`)
+        },
+        onError: (e) => {
+          const msg = e instanceof Error ? e.message : '发布失败，请稍后重试'
+          show(msg)
+        },
+      },
     )
   }
-  if (!isAuthed) return null
 
   return (
     <div className="flex min-h-screen flex-col bg-muted">
@@ -98,10 +84,10 @@ export function PublishPage() {
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={publish.isPending}
           className="px-1 text-sm font-medium text-brand disabled:opacity-50"
         >
-          {submitting ? '发布中…' : '发布'}
+          {publish.isPending ? '发布中…' : '发布'}
         </button>
       </header>
 
@@ -146,19 +132,19 @@ export function PublishPage() {
 
         {/* Category pills */}
         <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map((c) => (
+          {ARTICLE_CATEGORIES.map((categoryOption) => (
             <button
-              key={c}
+              key={categoryOption.value}
               type="button"
-              onClick={() => setCategory(c)}
+              onClick={() => setCategory(categoryOption.value)}
               className={cn(
                 'rounded-full px-4 py-1.5 text-sm transition-colors',
-                category === c
+                category === categoryOption.value
                   ? 'bg-brand text-brand-foreground'
                   : 'bg-muted text-muted-foreground',
               )}
             >
-              {c}
+              {categoryOption.label}
             </button>
           ))}
         </div>
@@ -198,9 +184,9 @@ export function PublishPage() {
         <Button
           className="w-full"
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={publish.isPending}
         >
-          {submitting ? '发布中…' : '发布'}
+          {publish.isPending ? '发布中…' : '发布'}
         </Button>
       </div>
     </div>

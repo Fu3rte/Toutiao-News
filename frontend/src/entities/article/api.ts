@@ -19,7 +19,3 @@ export function listArticles(params: ArticleListParams = {}) {
 export function getArticle(id: number) {
   return api.get<Article>(`/news/${id}`)
 }
-
-export function getArticleStatus(id: number) {
-  return api.get<import('./types').ArticleStatus>(`/news/${id}/status`)
-}

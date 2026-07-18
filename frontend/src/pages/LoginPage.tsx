@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { login } from '@/features/auth'
-import { ApiError } from '@/shared/api'
-import { useAuth } from '@/app/providers/AuthContext'
-import { useToast } from '@/app/providers/ToastContext'
+import { useAuth, useLogin } from '@/features/auth'
+import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
 
@@ -18,10 +16,10 @@ export function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const login = useLogin()
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
     if (!username.trim()) {
@@ -32,17 +30,19 @@ export function LoginPage() {
       setError('请输入密码')
       return
     }
-    setSubmitting(true)
-    try {
-      const data = await login(username.trim(), password)
-      // data is a TokenPair { access_token, refresh_token } — setToken persists it.
-      setToken(data)
-      navigate('/')
-    } catch (err) {
-      show(err instanceof ApiError ? err.message : '登录失败，请稍后重试')
-    } finally {
-      setSubmitting(false)
-    }
+    login.mutate(
+      { username: username.trim(), password },
+      {
+        onSuccess: (data) => {
+          setToken(data)
+          navigate('/')
+        },
+        onError: (e) => {
+          const msg = e instanceof Error ? e.message : '登录失败，请重试'
+          show(msg)
+        },
+      },
+    )
   }
 
   return (
@@ -109,8 +109,8 @@ export function LoginPage() {
 
             {error && <p className="text-xs text-destructive">{error}</p>}
 
-            <Button type="submit" disabled={submitting} className="w-full h-11 rounded-[10px] text-base">
-              {submitting ? '登录中…' : '登录'}
+            <Button type="submit" disabled={login.isPending} className="w-full h-11 rounded-[10px] text-base">
+              {login.isPending ? '登录中…' : '登录'}
             </Button>
           </form>
 

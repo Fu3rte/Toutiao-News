@@ -1,58 +1,24 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { FolderOpen } from 'lucide-react'
-import { listArticles } from '@/entities/article'
-import { listFolders } from '@/entities/collect-folder'
-import type { Article } from '@/entities/article'
-import type { CollectFolder } from '@/entities/collect-folder'
-import { useAuth } from '@/app/providers/AuthContext'
-import { useToast } from '@/app/providers/ToastContext'
-import { NewsCard } from '@/shared/components/NewsCard'
+import { ArticleCard } from '@/entities/article'
+import { useFolders } from '@/entities/collect-folder'
+import { useCollections } from '@/features/collections'
+import { useToast } from '@/shared/ui/toast'
 import { CardSkeleton } from '@/shared/ui/skeleton'
 import { cn } from '@/shared/lib/utils'
 
 export function CollectionsPage() {
-  const { isAuthed, loading } = useAuth()
-  const navigate = useNavigate()
   const { show } = useToast()
-
-  useEffect(() => {
-    if (!loading && !isAuthed) navigate('/login')
-  }, [loading, isAuthed, navigate])
-
-  const [folders, setFolders] = useState<CollectFolder[]>([])
   const [activeFolderId, setActiveFolderId] = useState<number | null>(null)
-  const [articles, setArticles] = useState<Article[]>([])
-  const [loadingData, setLoadingData] = useState(true)
+  const { data, isLoading, isError } = useCollections(activeFolderId)
+  const { data: folders } = useFolders()
 
   useEffect(() => {
-    let active = true
-    ;(async () => {
-      try {
-        const [arts] = await Promise.all([
-          listArticles({ page_size: 50 }).catch(() => ({ data: [], total: 0 })),
-          listFolders()
-            .then((f) => {
-              if (active) setFolders(f)
-            })
-            .catch(() => {
-              if (active) setFolders([])
-            }),
-        ])
-        if (active) setArticles(arts.data)
-      } catch {
-        if (active) {
-          setArticles([])
-          show('收藏加载失败')
-        }
-      } finally {
-        if (active) setLoadingData(false)
-      }
-    })()
-    return () => {
-      active = false
-    }
-  }, [show])
+    if (isError) show('收藏加载失败')
+  }, [isError, show])
+
+  const articles = data?.data ?? []
+  const folderList = folders ?? []
 
   return (
     <div className="min-h-screen bg-background">
@@ -74,13 +40,10 @@ export function CollectionsPage() {
         >
           全部
         </button>
-        {folders.map((f) => (
+        {folderList.map((f) => (
           <button
             key={f.id}
-            onClick={() => {
-              setActiveFolderId(f.id)
-              show('按收藏夹筛选（即将上线）')
-            }}
+            onClick={() => setActiveFolderId(f.id)}
             className={cn(
               'shrink-0 rounded-full px-3 py-1 text-sm',
               activeFolderId === f.id
@@ -95,14 +58,14 @@ export function CollectionsPage() {
       </div>
 
       {/* article list */}
-      {loadingData ? (
+      {isLoading ? (
         <CardSkeleton />
       ) : articles.length === 0 ? (
         <div className="flex items-center justify-center py-24 text-muted-foreground">暂无收藏</div>
       ) : (
         <div className="space-y-3 px-4 pb-6">
           {articles.map((a, i) => (
-            <NewsCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
+            <ArticleCard key={a.id} article={a} variant={i % 2 === 0 ? 'left-image' : 'text'} />
           ))}
         </div>
       )}

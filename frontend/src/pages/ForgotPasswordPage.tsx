@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { forgotPassword } from '@/features/auth'
-import { ApiError } from '@/shared/api'
-import { useToast } from '@/app/providers/ToastContext'
+import { useForgotPassword } from '@/features/auth'
+import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 
 const inputClass =
@@ -13,25 +12,23 @@ export function ForgotPasswordPage() {
   const navigate = useNavigate()
   const { show } = useToast()
   const [email, setEmail] = useState('')
-  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const forgotPassword = useForgotPassword()
 
-  async function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError('')
     if (!email.trim()) {
       setError('请输入注册邮箱')
       return
     }
-    setSubmitting(true)
-    try {
-      await forgotPassword(email.trim())
-      show('重置邮件已发送，请查收')
-    } catch (err) {
-      show(err instanceof ApiError ? err.message : '发送失败，请稍后重试')
-    } finally {
-      setSubmitting(false)
-    }
+    forgotPassword.mutate(email.trim(), {
+      onSuccess: () => show('重置邮件已发送，请查收'),
+      onError: (e) => {
+        const msg = e instanceof Error ? e.message : '发送失败，请稍后重试'
+        show(msg)
+      },
+    })
   }
 
   return (
@@ -74,8 +71,8 @@ export function ForgotPasswordPage() {
 
             {error && <p className="text-xs text-destructive">{error}</p>}
 
-            <Button type="submit" disabled={submitting} className="w-full h-11 rounded-[10px] text-base">
-              {submitting ? '发送中…' : '发送重置链接'}
+            <Button type="submit" disabled={forgotPassword.isPending} className="w-full h-11 rounded-[10px] text-base">
+              {forgotPassword.isPending ? '发送中…' : '发送重置链接'}
             </Button>
           </form>
 
