@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getArticleStatus, likeArticle, unlikeArticle, collectArticle, uncollectArticle } from './api'
-import type { ArticleStatus } from '@/entities/article'
+import type { ArticleStatus } from './types'
 
 const articleInteractionKeys = {
   status: (id: number) => ['article-interactions', 'status', id] as const,

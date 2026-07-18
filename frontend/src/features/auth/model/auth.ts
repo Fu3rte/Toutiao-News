@@ -1,7 +1,7 @@
 import { create } from 'zustand'
-import { getCurrentUser } from '@/entities/user'
-import { getAuthToken } from '@/shared/api'
-import type { User } from '@/entities/user'
+import { getCurrentUser } from '@/entities/user/api'
+import { getAuthToken } from '@/shared/api/client'
+import type { User } from '@/entities/user/types'
 
 interface AuthState {
   user: User | null

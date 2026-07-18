@@ -1,5 +1,5 @@
-import { api } from '@/shared/api'
-import type { ArticleStatus } from '@/entities/article'
+import { api } from '@/shared/api/client'
+import type { ArticleStatus } from './types'
 
 export function getArticleStatus(id: number) {
   return api.get<ArticleStatus>(`/news/${id}/status`)

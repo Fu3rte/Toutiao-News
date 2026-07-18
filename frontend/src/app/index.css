@@ -55,7 +55,7 @@
   font-size: 15px;
   line-height: 1.6;
   letter-spacing: 0.01em;
-  color-scheme: light dark;
+  color-scheme: light;
   color: var(--foreground);
   background: var(--background);
   font-synthesis: none;
@@ -73,6 +73,42 @@
 body {
   margin: 0;
   overscroll-behavior-y: none;
+  background: #FFFFFF;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.article-card {
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.article-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.10);
+}
+
+.article-card:active {
+  transform: scale(0.99);
+}
+
+.article-card:focus-visible {
+  outline: 2px solid #007BFF;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-card {
+    transition: none;
+  }
+
+  .article-card:hover,
+  .article-card:active {
+    transform: none;
+  }
 }
 
 /* hide scrollbar but keep scroll */

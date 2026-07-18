@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { useAuth, useLogin } from '@/features/auth'
+import { useLogin } from '@/features/auth/queries'
+import { useAuth } from '@/features/auth/model/auth'
 import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
@@ -34,6 +35,7 @@ export function LoginPage() {
       { username: username.trim(), password },
       {
         onSuccess: (data) => {
+          setPassword('') // 密码即用即清，避免在 React state 中驻留
           setToken(data)
           navigate('/')
         },

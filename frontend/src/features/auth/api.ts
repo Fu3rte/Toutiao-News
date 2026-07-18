@@ -1,7 +1,5 @@
-import { api } from '@/shared/api'
-import type { components } from '@/shared/api/types'
-
-type TokenPair = components['schemas']['TokenPair']
+import { api } from '@/shared/api/client'
+import type { TokenPair } from './types'
 
 export function login(username: string, password: string) {
   return api.post<TokenPair>('/auth/login', { username, password })

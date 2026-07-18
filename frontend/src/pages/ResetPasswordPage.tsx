@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { useResetPassword } from '@/features/auth'
+import { useResetPassword } from '@/features/auth/queries'
 import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'

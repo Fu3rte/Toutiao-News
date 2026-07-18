@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAuth } from '@/features/auth'
+import { useAuth } from '@/features/auth/model/auth'
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthed, loading } = useAuth()

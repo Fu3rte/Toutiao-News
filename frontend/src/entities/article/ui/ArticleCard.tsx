@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import type { Article } from '@/entities/article'
+import type { Article } from '../types'
 import { timeAgo } from '@/shared/lib/time'
 
 type Variant = 'text' | 'left-image' | 'banner' | 'triple'
@@ -43,7 +43,7 @@ export function ArticleCard({
 
   if (v === 'text') {
     return (
-      <button onClick={open} className="block w-full rounded-[12px] bg-surface p-3 text-left shadow-[0_2px_8px_var(--shadow-color)]">
+      <button onClick={open} className="article-card block w-full rounded-[14px] bg-surface p-4 text-left shadow-[0_2px_10px_var(--shadow-color)]">
         {title}
         {meta}
       </button>
@@ -52,9 +52,9 @@ export function ArticleCard({
 
   if (v === 'banner') {
     return (
-      <button onClick={open} className="block w-full overflow-hidden rounded-[12px] bg-surface text-left shadow-[0_2px_8px_var(--shadow-color)]">
-        <img src={article.cover_image ?? ''} alt="" className="h-40 w-full object-cover" />
-        <div className="p-3">
+      <button onClick={open} className="article-card block w-full overflow-hidden rounded-[14px] bg-surface text-left shadow-[0_2px_10px_var(--shadow-color)]">
+        <img src={article.cover_image ?? ''} alt="" width={640} height={360} loading="lazy" decoding="async" className="h-44 w-full object-cover" />
+        <div className="p-4">
           {title}
           {meta}
         </div>
@@ -65,11 +65,11 @@ export function ArticleCard({
   if (v === 'triple') {
     const imgs = [article.cover_image, article.cover_image, article.cover_image].filter(Boolean) as string[]
     return (
-      <button onClick={open} className="block w-full rounded-[12px] bg-surface p-3 text-left shadow-[0_2px_8px_var(--shadow-color)]">
+      <button onClick={open} className="article-card block w-full rounded-[14px] bg-surface p-4 text-left shadow-[0_2px_10px_var(--shadow-color)]">
         {title}
         <div className="mt-2 flex gap-2">
           {imgs.map((src, i) => (
-            <img key={i} src={src} alt="" className="h-20 flex-1 rounded object-cover" />
+            <img key={i} src={src} alt="" width={160} height={80} loading="lazy" decoding="async" className="h-20 flex-1 rounded-lg object-cover" />
           ))}
         </div>
         {meta}
@@ -79,12 +79,12 @@ export function ArticleCard({
 
   // left-image (default when cover present)
   return (
-    <button onClick={open} className="flex w-full gap-3 rounded-[12px] bg-surface p-3 text-left shadow-[0_2px_8px_var(--shadow-color)]">
-      <div className="flex flex-1 flex-col justify-between">
+    <button onClick={open} className="article-card flex w-full gap-3 rounded-[14px] bg-surface p-4 text-left shadow-[0_2px_10px_var(--shadow-color)]">
+      <div className="flex min-w-0 flex-1 flex-col justify-between">
         {title}
         {meta}
       </div>
-      <img src={article.cover_image ?? ''} alt="" className="h-[72px] w-24 shrink-0 rounded object-cover" />
+      <img src={article.cover_image ?? ''} alt="" width={112} height={84} loading="lazy" decoding="async" className="h-[84px] w-28 shrink-0 rounded-lg object-cover" />
     </button>
   )
 }

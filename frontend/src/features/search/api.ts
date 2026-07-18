@@ -1,12 +1,12 @@
-import { api } from '@/shared/api'
-import type { Article } from '@/entities/article'
+import { api } from '@/shared/api/client'
+import type { SearchArticlesParams, SearchResult, SearchSuggestions } from './types'
 
 export function searchSuggest(q: string) {
-  return api.get<{ suggestions: string[] }>('/search/suggest', { q })
+  return api.get<SearchSuggestions>('/search/suggest', { q })
 }
 
-export function searchArticles(q: string, params: { page?: number; page_size?: number; category?: string } = {}) {
-  return api.get<{ hits: Article[]; total: number; page: number; page_size: number }>(
+export function searchArticles(q: string, params: SearchArticlesParams = {}) {
+  return api.get<SearchResult>(
     '/search/articles',
     { q, ...params } as Record<string, string | number | boolean | undefined>,
   )

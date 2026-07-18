@@ -1,7 +1,7 @@
-import { api } from '@/shared/api'
-import type { components } from '@/shared/api/types'
-import type { Article } from '@/entities/article'
+import { api } from '@/shared/api/client'
+import type { Article } from '@/entities/article/types'
+import type { PublishArticleRequest } from './types'
 
-export function publishArticle(input: components['schemas']['PublishArticleRequest']) {
+export function publishArticle(input: PublishArticleRequest) {
   return api.post<Article>('/news', input)
 }

@@ -291,7 +291,7 @@ components:
       properties:
         username:
           type: string
-          minLength: 3
+          minLength: 1
           maxLength: 32
           example: zhangsan
         email:
@@ -301,7 +301,7 @@ components:
         password:
           type: string
           format: password
-          minLength: 6
+          minLength: 1
           maxLength: 128
           example: "Secret123!"
       required: [username, email, password]
@@ -312,10 +312,14 @@ components:
       properties:
         username:
           type: string
+          minLength: 1
+          maxLength: 32
           example: zhangsan
         password:
           type: string
           format: password
+          minLength: 1
+          maxLength: 128
           example: "Secret123!"
       required: [username, password]
 
@@ -682,13 +686,13 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # Auth module — 6 endpoints
   # ═══════════════════════════════════════════════════════════════════════════
-  /auth/register:
+  /user-registrations:
     post:
       tags: [auth]
       summary: 用户注册
       description: 通过用户名 / 邮箱 / 密码注册新账号。限流 3次/小时。
       security: []  # 公开接口
-      operationId: register
+      operationId: registerUser
       requestBody:
         required: true
         content:
@@ -716,13 +720,13 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /auth/login:
+  /sessions:
     post:
       tags: [auth]
       summary: 用户登录
       description: 使用用户名 + 密码登录，返回 Access Token 与 Refresh Token。限流 5次/分。
       security: []  # 公开接口
-      operationId: login
+      operationId: createSession
       requestBody:
         required: true
         content:
@@ -759,13 +763,13 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /auth/refresh:
+  /access-tokens:
     post:
       tags: [auth]
       summary: 刷新 Access Token
       description: 携带 Refresh Token 换取新的 Access Token。
       security: []  # 使用 refresh_token 而非 bearer
-      operationId: refreshToken
+      operationId: refreshAccessToken
       requestBody:
         required: true
         content:
@@ -801,12 +805,12 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /auth/logout:
-    post:
+  /sessions/current:
+    delete:
       tags: [auth]
       summary: 用户登出
       description: 将当前 Refresh Token 加入 Redis 黑名单使其失效。需要登录。
-      operationId: logout
+      operationId: deleteCurrentSession
       responses:
         "200":
           description: 登出成功
@@ -823,13 +827,13 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /auth/password/forgot:
+  /password-reset-requests:
     post:
       tags: [auth]
       summary: 请求密码重置
       description: 向注册邮箱发送密码重置链接。
       security: []  # 公开接口
-      operationId: forgotPassword
+      operationId: createPasswordResetRequest
       requestBody:
         required: true
         content:
@@ -854,13 +858,13 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /auth/password/reset:
+  /password-resets:
     post:
       tags: [auth]
       summary: 提交新密码重置
       description: 使用邮件中的重置令牌设置新密码。
       security: []  # 公开接口
-      operationId: resetPassword
+      operationId: createPasswordReset
       requestBody:
         required: true
         content:
@@ -886,7 +890,7 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # User module — 8 endpoints (all auth-required, operate on current user)
   # ═══════════════════════════════════════════════════════════════════════════
-  /users:
+  /users/me:
     get:
       tags: [user]
       summary: 获取当前用户资料
@@ -949,7 +953,7 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /users/collections:
+  /users/me/collections:
     get:
       tags: [user]
       summary: 我的收藏列表
@@ -982,7 +986,7 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /users/collections/folders:
+  /users/me/collection-folders:
     get:
       tags: [user]
       summary: 我的收藏夹列表
@@ -1041,7 +1045,7 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /users/history:
+  /users/me/history:
     get:
       tags: [user]
       summary: 浏览历史
@@ -1094,7 +1098,7 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /users/likes:
+  /users/me/liked-articles:
     get:
       tags: [user]
       summary: 我点赞的文章
@@ -1129,7 +1133,7 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # News module — 5 endpoints
   # ═══════════════════════════════════════════════════════════════════════════
-  /news:
+  /articles:
     get:
       tags: [news]
       summary: 文章列表
@@ -1212,7 +1216,7 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /news/{id}:
+  /articles/{id}:
     get:
       tags: [news]
       summary: 文章详情
@@ -1319,8 +1323,8 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # Interaction module — 5 endpoints (all auth-required)
   # ═══════════════════════════════════════════════════════════════════════════
-  /news/{id}/like:
-    post:
+  /articles/{id}/likes:
+    put:
       tags: [interaction]
       summary: 点赞文章
       description: 当前用户点赞指定文章 (幂等操作，重复点赞返回成功或 30007)。
@@ -1381,8 +1385,8 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /news/{id}/collect:
-    post:
+  /users/me/collections/{id}:
+    put:
       tags: [interaction]
       summary: 收藏文章
       description: 当前用户收藏指定文章，可指定收藏夹 folder_id。
@@ -1451,7 +1455,7 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
-  /news/{id}/status:
+  /users/me/articles/{id}/interactions:
     get:
       tags: [interaction]
       summary: 当前用户的交互状态
@@ -1482,7 +1486,7 @@ paths:
   # ═══════════════════════════════════════════════════════════════════════════
   # Search module — 2 endpoints (Meilisearch)
   # ═══════════════════════════════════════════════════════════════════════════
-  /search/articles:
+  /article-searches:
     get:
       tags: [search]
       summary: 全文搜索文章
@@ -1528,7 +1532,7 @@ paths:
                 code: 50003
                 message: Search engine error
 
-  /search/suggest:
+  /search-suggestions:
     get:
       tags: [search]
       summary: 搜索建议 / 自动补全

@@ -1,6 +1,6 @@
 import axios, { type AxiosInstance } from 'axios'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
+const API_URL = import.meta.env.VITE_API_URL || 'https://localhost:8000/api'
 
 /** Thrown when a backend response carries `code !== 0`. */
 export class ApiError extends Error {

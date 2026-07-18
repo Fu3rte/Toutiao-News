@@ -1,5 +1,6 @@
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
-import { listArticles, getArticle, type ArticleListParams } from './api'
+import { listArticles, getArticle } from './api'
+import type { ArticleListParams } from './types'
 
 export const articleKeys = {
   all: ['articles'] as const,

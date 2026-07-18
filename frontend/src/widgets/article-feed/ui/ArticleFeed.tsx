@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect, useCallback, type TouchEvent, type UIEvent } from 'react'
-import { ArticleCard, FEED_CATEGORIES, useArticleFeed, type Article } from '@/entities/article'
+import { ArticleCard } from '@/entities/article/ui/ArticleCard'
+import { FEED_CATEGORIES } from '@/entities/article/config/categories'
+import { useArticleFeed } from '@/entities/article/queries'
+import type { Article } from '@/entities/article/types'
 import { CategoryTabs } from './CategoryTabs'
 import { CardSkeleton } from '@/shared/ui/skeleton'
 import { RefreshCw, Loader2, Inbox } from 'lucide-react'
@@ -78,7 +81,7 @@ export function ArticleFeed() {
   }
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-screen flex-col bg-[#f6f8fc]">
       <CategoryTabs active={category} onChange={handleCategoryChange} scrollRef={tabsRef} />
 
       <div
@@ -86,7 +89,7 @@ export function ArticleFeed() {
         onScroll={handleScroll}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="flex-1 overflow-y-auto"
+        className="flex-1 overflow-y-auto overscroll-contain"
       >
         {/* Pull-to-refresh indicator, pinned to the top while refreshing. */}
         <div
@@ -107,7 +110,7 @@ export function ArticleFeed() {
             <p className="text-sm">暂无内容，看看其他频道吧</p>
           </div>
         ) : (
-          <div className="space-y-3 px-3 py-3">
+          <div className="mx-auto max-w-[680px] space-y-3 px-3 py-4 sm:px-5">
             {articles.map((article, i) => (
               <ArticleCard key={article.id} article={article} variant={variantFor(i)} />
             ))}

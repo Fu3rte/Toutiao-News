@@ -1,16 +1,8 @@
-import { api } from '@/shared/api'
-import type { Article } from './types'
-
-export interface ArticleListParams {
-  page?: number
-  page_size?: number
-  category?: string
-  sort?: 'latest' | 'popular' | 'most_liked'
-  q?: string
-}
+import { api } from '@/shared/api/client'
+import type { Article, ArticleListParams, PaginatedArticles } from './types'
 
 export function listArticles(params: ArticleListParams = {}) {
-  return api.get<{ data: Article[]; total: number; page: number; page_size: number }>(
+  return api.get<PaginatedArticles>(
     '/news',
     params as Record<string, string | number | boolean | undefined>,
   )

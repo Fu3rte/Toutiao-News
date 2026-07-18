@@ -17,7 +17,7 @@ export function CategoryTabs({
   return (
     <div
       ref={scrollRef}
-      className="no-scrollbar sticky top-[68px] z-40 flex overflow-x-auto border-b border-border bg-surface"
+      className="no-scrollbar sticky top-[68px] z-40 flex overflow-x-auto border-b border-border/80 bg-surface/95 px-1 shadow-[0_4px_12px_rgba(15,23,42,0.04)] backdrop-blur"
     >
       {FEED_CATEGORIES.map((category) => {
         const selected = active === category.value
@@ -25,8 +25,8 @@ export function CategoryTabs({
           <button
             key={category.value}
             onClick={() => onChange(category.value)}
-            className={`relative h-10 whitespace-nowrap px-3 text-body transition ${
-              selected ? 'font-semibold text-brand' : 'text-muted-foreground'
+            className={`relative h-11 shrink-0 whitespace-nowrap px-3.5 text-body transition-colors duration-200 focus-visible:z-10 focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand active:scale-[0.98] ${
+              selected ? 'font-semibold text-brand' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             {category.label}

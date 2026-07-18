@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
-import { useRegister } from '@/features/auth'
+import { useRegister } from '@/features/auth/queries'
 import { useToast } from '@/shared/ui/toast'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
@@ -29,10 +29,6 @@ export function RegisterPage() {
     }
     if (!email.trim()) {
       setError('请输入邮箱')
-      return
-    }
-    if (password.length < 6) {
-      setError('密码不能低于 6 位')
       return
     }
     if (password !== confirm) {

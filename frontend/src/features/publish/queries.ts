@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
 import { publishArticle } from './api'
-import type { components } from '@/shared/api/types'
+import type { PublishArticleRequest } from './types'
 
 export function usePublishArticle() {
   return useMutation({
-    mutationFn: (input: components['schemas']['PublishArticleRequest']) => publishArticle(input),
+    mutationFn: (input: PublishArticleRequest) => publishArticle(input),
   })
 }

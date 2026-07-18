@@ -1,8 +1,8 @@
-import { api } from '@/shared/api'
-import type { Article } from '@/entities/article'
+import { api } from '@/shared/api/client'
+import type { HistoryParams, HistoryResult } from './types'
 
-export function getHistory(params: { page?: number; page_size?: number } = {}) {
-  return api.get<{ data: Article[]; total: number }>(
+export function getHistory(params: HistoryParams = {}) {
+  return api.get<HistoryResult>(
     '/users/history',
     params as Record<string, string | number | boolean | undefined>,
   )

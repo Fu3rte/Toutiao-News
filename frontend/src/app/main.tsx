@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router-dom'
 import './index.css'
 import { router } from './router'
-import { useAuthStore } from '@/features/auth'
+import { useAuthStore } from '@/features/auth/model/auth'
 import { QueryProvider } from '@/shared/api/queryClient'
 import { ToastProvider } from '@/shared/ui/toast'
 

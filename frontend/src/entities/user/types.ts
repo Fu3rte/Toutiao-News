@@ -1,3 +1,13 @@
-import type { components } from '@/shared/api/types'
+export interface User {
+  id: number
+  username: string
+  email: string
+  avatar: string | null
+  bio: string | null
+  created_at: string
+}
 
-export type User = components['schemas']['User']
+export interface UpdateUserProfileRequest {
+  avatar?: string | null
+  bio?: string | null
+}
