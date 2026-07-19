@@ -19,7 +19,7 @@ from app.schemas.news import (
 from app.schemas.users import to_user_response
 from app.services import news as news_service
 
-router = APIRouter()
+router = APIRouter(prefix="/api/news", tags=["news"])
 
 
 def _article_response(article: Article, author: User) -> dict:
@@ -92,7 +92,9 @@ async def create_article(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     article = await news_service.create_article(db, int(current_user), body)
-    return success(_article_response(article, await _current_author(db, int(current_user))))
+    return success(
+        _article_response(article, await _current_author(db, int(current_user)))
+    )
 
 
 @router.patch("/{article_id}")
@@ -103,10 +105,14 @@ async def update_article(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     try:
-        article = await news_service.update_article(db, article_id, int(current_user), body)
+        article = await news_service.update_article(
+            db, article_id, int(current_user), body
+        )
     except news_service.NewsError as exc:
         raise APIError(exc.code, exc.message, exc.http_status) from exc
-    return success(_article_response(article, await _current_author(db, int(current_user))))
+    return success(
+        _article_response(article, await _current_author(db, int(current_user)))
+    )
 
 
 @router.delete("/{article_id}")

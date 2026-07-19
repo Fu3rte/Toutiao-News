@@ -24,7 +24,7 @@ from app.schemas.users import (
 )
 from app.services import users as user_service
 
-router = APIRouter()
+router = APIRouter(prefix="/api/users", tags=["user"])
 
 
 def _paginated(items: list, total: int, page: int, page_size: int) -> dict:
@@ -85,7 +85,9 @@ async def list_collections(
     page: int = Query(1, ge=1, description="页码 (从 1 开始)"),
     page_size: int = Query(10, ge=1, le=50, description="每页条数"),
 ) -> dict:
-    rows, total = await user_service.list_collections(db, int(current_user), page, page_size)
+    rows, total = await user_service.list_collections(
+        db, int(current_user), page, page_size
+    )
     items = [CollectionResponse.model_validate(r).model_dump() for r in rows]
     return _paginated(items, total, page, page_size)
 
@@ -100,7 +102,9 @@ async def list_likes(
     page: int = Query(1, ge=1, description="页码 (从 1 开始)"),
     page_size: int = Query(10, ge=1, le=50, description="每页条数"),
 ) -> dict:
-    articles, total = await user_service.list_likes(db, int(current_user), page, page_size)
+    articles, total = await user_service.list_likes(
+        db, int(current_user), page, page_size
+    )
     items = [LikedArticleItem.model_validate(a).model_dump() for a in articles]
     return _paginated(items, total, page, page_size)
 
@@ -115,7 +119,9 @@ async def list_history(
     page: int = Query(1, ge=1, description="页码 (从 1 开始)"),
     page_size: int = Query(10, ge=1, le=50, description="每页条数"),
 ) -> dict:
-    articles, total = await user_service.list_history(db, int(current_user), page, page_size)
+    articles, total = await user_service.list_history(
+        db, int(current_user), page, page_size
+    )
     items = [HistoryItem.model_validate(a).model_dump() for a in articles]
     return _paginated(items, total, page, page_size)
 

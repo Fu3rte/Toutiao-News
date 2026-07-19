@@ -23,10 +23,10 @@ from app.schemas.auth import (
 from app.schemas.users import to_user_response
 from app.services import auth as auth_service
 
-router = APIRouter()
+router = APIRouter(prefix="/api", tags=["auth"])
 
 
-@router.post("/user-registrations")
+@router.post("/register")
 async def register_user(body: RegisterRequest, db: AsyncSession = Depends(get_db)):
     try:
         user = await auth_service.register(db, body.username, body.email, body.password)
@@ -39,7 +39,9 @@ async def register_user(body: RegisterRequest, db: AsyncSession = Depends(get_db
 @router.post("/sessions")
 async def create_session(body: LoginRequest, db: AsyncSession = Depends(get_db)):
     try:
-        user, access, refresh = await auth_service.login(db, body.username, body.password)
+        user, access, refresh = await auth_service.login(
+            db, body.username, body.password
+        )
     except auth_service.AuthError as e:
         raise APIError(e.code, e.message, e.http_status) from e
 
@@ -59,7 +61,9 @@ async def refresh_access_token(body: RefreshRequest):
     except auth_service.AuthError as e:
         raise APIError(e.code, e.message, e.http_status) from e
 
-    return success(RefreshResponse(access_token=access, token_type="bearer").model_dump())
+    return success(
+        RefreshResponse(access_token=access, token_type="bearer").model_dump()
+    )
 
 
 @router.delete("/sessions/current")
@@ -81,7 +85,9 @@ async def create_password_reset_request(
 
 
 @router.post("/password-resets")
-async def create_password_reset(body: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
+async def create_password_reset(
+    body: ResetPasswordRequest, db: AsyncSession = Depends(get_db)
+):
     try:
         await auth_service.reset_password(db, body.token, body.new_password)
     except auth_service.AuthError as e:

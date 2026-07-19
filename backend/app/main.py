@@ -90,6 +90,6 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 
-app.include_router(auth.router, prefix="/api", tags=["auth"])
-app.include_router(users.router, prefix="/users", tags=["user"])
-app.include_router(news.router, prefix="/api/news", tags=["news"])
+app.include_router(auth.router)
+app.include_router(users.router)
+app.include_router(news.router)
