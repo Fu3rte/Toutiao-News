@@ -1,11 +1,11 @@
-"""Request and response schemas for the News module."""
+"""News request and response schemas."""
 
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models.article import ArticleStatus
-from app.schemas.user import UserResponse
+from app.modules.news.models import ArticleStatus
+from app.modules.users.schemas import UserResponse
 
 
 class CreateArticleRequest(BaseModel):
