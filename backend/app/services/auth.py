@@ -24,7 +24,7 @@ from app.core.security import (
     verify_password,
     verify_token,
 )
-from app.models.user import User
+from app.models.users import User
 
 # ── Redis token blacklist ────────────────────────────────────────────────────
 # Access and refresh tokens created together share a session id. Logging out

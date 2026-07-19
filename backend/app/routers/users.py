@@ -12,17 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_current_user, get_db
 from app.core.errors import APIError
 from app.core.responses import success
-from app.models.user import User
-from app.schemas.user import UserResponse, to_user_response
-from app.schemas.user_resources import (
+from app.models.users import User
+from app.schemas.users import (
     CollectionResponse,
     CreateFolderRequest,
     FolderResponse,
     HistoryItem,
     LikedArticleItem,
     PaginatedResponse,
+    to_user_response,
 )
-from app.services import user as user_service
+from app.services import users as user_service
 
 router = APIRouter()
 

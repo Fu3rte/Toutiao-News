@@ -20,7 +20,7 @@ from app.schemas.auth import (
     ResetPasswordRequest,
     TokenPair,
 )
-from app.schemas.user import to_user_response
+from app.schemas.users import to_user_response
 from app.services import auth as auth_service
 
 router = APIRouter()

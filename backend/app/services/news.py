@@ -8,10 +8,9 @@ from datetime import datetime
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.article import Article, ArticleStatus
-from app.models.collect import Collection, History, Like
-from app.models.user import User
-from app.schemas.article import CreateArticleRequest, UpdateArticleRequest
+from app.models.news import Article, ArticleStatus
+from app.models.users import Collection, History, Like, User
+from app.schemas.news import CreateArticleRequest, UpdateArticleRequest
 
 
 @dataclass

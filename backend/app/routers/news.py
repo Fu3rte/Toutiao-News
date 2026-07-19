@@ -8,15 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_current_user, get_db, get_optional_current_user
 from app.core.errors import APIError
 from app.core.responses import success
-from app.models.article import Article
-from app.models.user import User
-from app.schemas.article import (
+from app.models.news import Article
+from app.models.users import User
+from app.schemas.news import (
     ArticleListResponse,
     ArticleResponse,
     CreateArticleRequest,
     UpdateArticleRequest,
 )
-from app.schemas.user import to_user_response
+from app.schemas.users import to_user_response
 from app.services import news as news_service
 
 router = APIRouter()
