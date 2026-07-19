@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db as _get_db_session
 from app.core.errors import APIError
 from app.core.security import verify_token
-from app.modules.auth.service import is_session_revoked
+from app.services.auth import is_session_revoked
 
 bearer_scheme = HTTPBearer(auto_error=False)
 

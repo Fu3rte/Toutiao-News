@@ -1,4 +1,10 @@
-"""Authentication business logic."""
+"""
+Auth business logic: register / login / refresh / logout / password reset.
+
+This module is transport-agnostic — routers call these functions and map
+results/errors into HTTP responses. Keeping it free of FastAPI imports
+makes it testable without an ASGI test client.
+"""
 
 from __future__ import annotations
 
@@ -18,11 +24,15 @@ from app.core.security import (
     verify_password,
     verify_token,
 )
-from app.modules.users.models import User
+from app.models.user import User
+
+# ── Redis token blacklist ────────────────────────────────────────────────────
+# Access and refresh tokens created together share a session id. Logging out
+# revokes that id in Redis, so the documented DELETE session endpoint needs no
+# undeclared refresh-token request body.
 
 _blacklist_prefix = "session_blacklist:"
 _blacklist_ttl = settings.REFRESH_TOKEN_EXPIRE_SECONDS
-_reset_tokens: dict[str, str] = {}
 
 
 async def _redis() -> redis.Redis:
@@ -34,23 +44,37 @@ def _blacklist_key(session_id: str) -> str:
 
 
 async def revoke_session(session_id: str) -> None:
-    redis_client = await _redis()
-    await redis_client.set(_blacklist_key(session_id), "1", ex=_blacklist_ttl)
-    await redis_client.aclose()
+    r = await _redis()
+    await r.set(_blacklist_key(session_id), "1", ex=_blacklist_ttl)
+    await r.aclose()
 
 
 async def is_session_revoked(session_id: str) -> bool:
-    redis_client = await _redis()
-    exists = await redis_client.exists(_blacklist_key(session_id))
-    await redis_client.aclose()
+    r = await _redis()
+    exists = await r.exists(_blacklist_key(session_id))
+    await r.aclose()
     return bool(exists)
+
+
+# ── Error type ────────────────────────────────────────────────────────────────
+# Routers translate these into the error-code envelopes defined in openapi.yaml.
 
 
 @dataclass
 class AuthError(Exception):
+    """Lightweight, transport-agnostic error carrier."""
+
     code: int
     message: str
     http_status: int
+
+
+# ── Password reset token store (in-memory, dev-only) ──────────────────────────
+# TODO: persist in Redis/DB for production multi-instance deployments.
+_reset_tokens: dict[str, str] = {}  # token -> email
+
+
+# ── Core operations ───────────────────────────────────────────────────────────
 
 
 async def register(db: AsyncSession, username: str, email: str, password: str) -> User:
@@ -59,7 +83,11 @@ async def register(db: AsyncSession, username: str, email: str, password: str) -
     if await db.scalar(select(User).where(User.email == email)):
         raise AuthError(30005, "Email taken", 400)
 
-    user = User(username=username, email=email, password_hash=hash_password(password))
+    user = User(
+        username=username,
+        email=email,
+        password_hash=hash_password(password),
+    )
     db.add(user)
     await db.commit()
     await db.refresh(user)
@@ -101,9 +129,11 @@ async def logout(session_id: str) -> None:
 
 
 async def forgot_password(db: AsyncSession, email: str) -> None:
+    """Always succeeds silently (enumeration protection). Emits a reset token."""
     user = await db.scalar(select(User).where(User.email == email))
     if user:
-        _reset_tokens[secrets.token_urlsafe(32)] = email
+        token = secrets.token_urlsafe(32)
+        _reset_tokens[token] = email
 
 
 async def reset_password(db: AsyncSession, token: str, new_password: str) -> None:

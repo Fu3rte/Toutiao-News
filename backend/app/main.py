@@ -11,9 +11,7 @@ from starlette.responses import Response
 
 from app.core.database import Base, engine
 from app.core.errors import APIError
-from app.modules.auth.router import router as auth_router
-from app.modules.news.router import router as news_router
-from app.modules.users.router import router as users_router
+from app.routers import auth, news, users
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +90,6 @@ app.add_middleware(SecurityHeadersMiddleware)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 
-app.include_router(auth_router, prefix="/api", tags=["auth"])
-app.include_router(users_router, prefix="/users", tags=["user"])
-app.include_router(news_router, prefix="/api/news", tags=["news"])
+app.include_router(auth.router, prefix="/api", tags=["auth"])
+app.include_router(users.router, prefix="/users", tags=["user"])
+app.include_router(news.router, prefix="/api/news", tags=["news"])
