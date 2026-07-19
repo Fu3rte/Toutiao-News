@@ -44,3 +44,13 @@ async def get_current_user(
     payload: dict = Depends(get_current_access_token),
 ) -> str:
     return payload["sub"]
+
+
+async def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> str | None:
+    """Return the authenticated user when a bearer token is supplied."""
+    if credentials is None:
+        return None
+    payload = await get_current_access_token(credentials)
+    return payload["sub"]
